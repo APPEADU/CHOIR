@@ -30,6 +30,7 @@ import {
 import { DEFAULT_SETTINGS } from '../lib/constants';
 import { AppRoute, ChoirMember, SystemSettings, UserAccount, UserRole } from '../types';
 import { logAudit } from '../lib/utils';
+import { setExportBranding } from '../lib/exports';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 interface Toast {
@@ -112,6 +113,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
     return unsub;
   }, []);
+
+  // Keep PDF/Excel export header branding synced with live logo & choir settings
+  useEffect(() => {
+    setExportBranding({
+      logoUrl: settings.logoUrl,
+      choirName: settings.choirName,
+      churchName: settings.churchName,
+    });
+  }, [settings.logoUrl, settings.choirName, settings.churchName]);
 
   const loadUserAndMember = useCallback(async (u: User) => {
     try {
