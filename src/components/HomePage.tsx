@@ -457,7 +457,10 @@ export function HomePage() {
 
             {/* Official Giving / MoMo Transparency Card */}
             <div className="mt-6 bg-[#122B56] text-white rounded-xl p-6">
-              <div className="text-xs tracking-[0.12em] text-[#EBDCB8] uppercase mb-1.5">
+              <div className="text-xl font-serif font-semibold text-white mb-1">
+                Support the Choir
+              </div>
+              <div className="text-xs tracking-[0.12em] text-[#EBDCB8] uppercase mb-2">
                 Official Choir Mobile Money
               </div>
               <div className="text-2xl font-mono font-semibold tabular-nums tracking-wide">
