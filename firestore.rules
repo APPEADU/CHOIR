@@ -362,6 +362,7 @@ service cloud.firestore {
         isOptStr(d, 'description', 600) &&
         isOptStr(d, 'paymentDate', 20) &&
         isOptStr(d, 'paymentMethod', 60) &&
+        isOptStr(d, 'payerPhone', 30) &&
         isOptStr(d, 'evidenceUrl', 350000) &&
         isOptStr(d, 'remarks', 500) &&
         isOptStr(d, 'verifiedBy', 120) &&

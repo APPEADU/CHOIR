@@ -9,10 +9,10 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { Check, X, Upload, Download, AlertTriangle, Receipt as ReceiptIcon } from 'lucide-react';
+import { Check, X, Upload, Download, AlertTriangle, Receipt as ReceiptIcon, Copy, Smartphone, ShieldCheck } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
-import { PAYMENT_PURPOSES, ROLE_GROUPS } from '../../lib/constants';
+import { MOMO_NETWORKS, PAYMENT_PURPOSES, ROLE_GROUPS } from '../../lib/constants';
 import { PaymentSubmission, Receipt } from '../../types';
 import {
   canAccess,
@@ -57,10 +57,13 @@ export function PaymentsView() {
     description: '',
     amount: '',
     paymentDate: todayISO(),
-    paymentMethod: settings.momoNetwork || 'MTN Mobile Money',
+    paymentMethod: MOMO_NETWORKS[0].value,
+    payerPhone: linkedMember?.whatsapp || linkedMember?.phone || '',
     transactionRef: '',
     evidenceUrl: '',
   });
+  const [authorizedConfirmed, setAuthorizedConfirmed] = useState(false);
+  const [copiedNumber, setCopiedNumber] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Treasurer verification modal
@@ -112,13 +115,41 @@ export function PaymentsView() {
     }
   };
 
+  const copyMomoNumber = async () => {
+    const text = settings.momoNumber || '';
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedNumber(true);
+    notify('Choir Mobile Money number copied.', 'success');
+    window.setTimeout(() => setCopiedNumber(false), 2000);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!userAccount) return;
     const refTrim = form.transactionRef.trim().toUpperCase();
     const amountNum = Number(form.amount);
+    const cleanPhoneDigits = form.payerPhone.replace(/\D/g, '');
     if (!amountNum || amountNum <= 0) {
       notify('Please enter a valid payment amount in GHS.', 'error');
+      return;
+    }
+    if (cleanPhoneDigits.length < 9 || cleanPhoneDigits.length > 13) {
+      notify('Please enter a valid Mobile Money phone number (e.g. 0241234567).', 'error');
+      return;
+    }
+    if (!authorizedConfirmed) {
+      notify('Please authorize the transfer on your phone and tick the confirmation box.', 'error');
       return;
     }
     if (form.purpose === 'OTHER – SPECIFY PAYMENT PURPOSE' && !form.customPurpose.trim()) {
@@ -139,14 +170,28 @@ export function PaymentsView() {
         amount: amountNum,
         paymentDate: form.paymentDate,
         paymentMethod: form.paymentMethod,
+        payerPhone: form.payerPhone.trim().slice(0, 30),
         transactionRef: refTrim,
         evidenceUrl: form.evidenceUrl,
         status: 'Pending Verification' as const,
         createdAt: new Date().toISOString(),
       };
       await setDoc(doc(db, 'payments', id), payload);
-      await logAudit('Payments', 'Submitted MoMo Payment', `${payload.memberName} · ${formatGHS(amountNum)} · Ref: ${refTrim}`, userAccount.displayName);
-      setForm((prev) => ({ ...prev, customPurpose: '', description: '', amount: '', transactionRef: '', evidenceUrl: '' }));
+      await logAudit(
+        'Payments',
+        'Submitted MoMo Payment',
+        `${payload.memberName} · ${form.paymentMethod} (${payload.payerPhone}) · ${formatGHS(amountNum)} · Ref: ${refTrim}`,
+        userAccount.displayName
+      );
+      setForm((prev) => ({
+        ...prev,
+        customPurpose: '',
+        description: '',
+        amount: '',
+        transactionRef: '',
+        evidenceUrl: '',
+      }));
+      setAuthorizedConfirmed(false);
       notify('Payment submitted for Treasurer verification. Official receipt will issue after approval.', 'success');
       await load();
     } catch (err) {
@@ -233,6 +278,9 @@ export function PaymentsView() {
     }
   };
 
+  const selectedNetwork =
+    MOMO_NETWORKS.find((n) => n.value === form.paymentMethod) || MOMO_NETWORKS[0];
+
   const pendingCount = payments.filter((p) => p.status === 'Pending Verification').length;
   const approvedTotal = payments.filter((p) => p.status === 'Approved').reduce((s, p) => s + p.amount, 0);
 
@@ -240,7 +288,7 @@ export function PaymentsView() {
     <div className="space-y-6">
       <PageHeader
         title="Mobile Money Payments"
-        subtitle="Submit MTN Mobile Money contributions, verify transactions, and download official digital receipts."
+        subtitle="Pay via MTN MoMo, Telecel Cash, or AirtelTigo Money, verify transactions, and download official digital receipts."
         actions={
           isTreasurer && (
             <ExportMenu
@@ -252,6 +300,8 @@ export function PaymentsView() {
                     Date: formatDateGH(p.paymentDate),
                     'Membership ID': p.membershipId,
                     Member: p.memberName,
+                    Network: p.paymentMethod || '',
+                    'Sender Number': p.payerPhone || '',
                     Purpose: p.customPurpose || p.purpose,
                     Amount: p.amount,
                     Reference: p.transactionRef,
@@ -267,6 +317,8 @@ export function PaymentsView() {
                     Date: formatDateGH(p.paymentDate),
                     'Membership ID': p.membershipId,
                     Member: p.memberName,
+                    Network: p.paymentMethod || '',
+                    'Sender Number': p.payerPhone || '',
                     Purpose: p.customPurpose || p.purpose,
                     Amount: p.amount,
                     Reference: p.transactionRef,
@@ -354,12 +406,102 @@ export function PaymentsView() {
               <input required type="date" value={form.paymentDate} onChange={(e) => setForm({ ...form, paymentDate: e.target.value })} className={inputClass} />
             </div>
             <div>
-              <label className={labelClass}>Payment Method</label>
-              <input value={form.paymentMethod} onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })} className={inputClass} />
+              <label className={labelClass}>Mobile Money Network (Pay From) *</label>
+              <select
+                required
+                value={form.paymentMethod}
+                onChange={(e) => {
+                  setForm({ ...form, paymentMethod: e.target.value });
+                  setAuthorizedConfirmed(false);
+                }}
+                className={inputClass}
+              >
+                {MOMO_NETWORKS.map((net) => (
+                  <option key={net.value} value={net.value}>
+                    {net.label}
+                  </option>
+                ))}
+              </select>
             </div>
             <div>
-              <label className={labelClass}>Transaction Reference / ID *</label>
-              <input required value={form.transactionRef} onChange={(e) => setForm({ ...form, transactionRef: e.target.value })} placeholder="e.g. MP261226.1012.A12345" className={`${inputClass} font-mono`} />
+              <label className={labelClass}>Your Mobile Money Number *</label>
+              <input
+                required
+                type="tel"
+                inputMode="tel"
+                value={form.payerPhone}
+                onChange={(e) => setForm({ ...form, payerPhone: e.target.value })}
+                placeholder="e.g. 024 123 4567"
+                className={`${inputClass} font-mono`}
+              />
+            </div>
+
+            {/* Interactive Phone Authorization Guidance Card */}
+            <div className={`sm:col-span-2 rounded-xl border bg-gradient-to-br ${selectedNetwork.color} p-4 space-y-3`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#122B56] text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <Smartphone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      Authorize Payment via {selectedNetwork.label}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      Dial <strong className="font-mono text-[#122B56]">{selectedNetwork.ussd}</strong> from{' '}
+                      <strong className="font-mono text-slate-900">{form.payerPhone.trim() || 'your phone'}</strong> to send{' '}
+                      <strong className="font-mono text-emerald-700">{form.amount ? formatGHS(Number(form.amount)) : 'GHS 0.00'}</strong>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={copyMomoNumber}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#12326B] bg-white border border-blue-200 rounded-lg hover:bg-blue-50 cursor-pointer shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  {copiedNumber ? 'Copied!' : `Copy ${settings.momoNumber}`}
+                </button>
+              </div>
+
+              <ol className="list-decimal list-inside space-y-1 text-xs text-slate-700 bg-white/75 rounded-lg p-3 border border-slate-200/70">
+                {selectedNetwork
+                  .steps(settings.momoNumber, settings.momoAccountName, form.amount)
+                  .map((step, idx) => (
+                    <li key={idx} className="leading-relaxed">
+                      {step}
+                    </li>
+                  ))}
+              </ol>
+
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Complete the transfer and enter your PIN directly on your phone. Automatic push prompts require a live payment gateway (not yet connected), so please enter your SMS Transaction Reference ID below after authorizing.
+              </p>
+
+              <label className="flex items-start gap-2 text-xs text-slate-800 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={authorizedConfirmed}
+                  onChange={(e) => setAuthorizedConfirmed(e.target.checked)}
+                  className="mt-0.5 shrink-0"
+                />
+                <span>
+                  I have authorized this payment from{' '}
+                  <strong className="font-mono">{form.payerPhone.trim() || 'my number'}</strong> ({selectedNetwork.value}) and confirmed the recipient name reads{' '}
+                  <strong>{settings.momoAccountName}</strong>.
+                </span>
+              </label>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className={labelClass}>Transaction Reference / ID (from SMS after authorizing) *</label>
+              <input
+                required
+                value={form.transactionRef}
+                onChange={(e) => setForm({ ...form, transactionRef: e.target.value })}
+                placeholder="e.g. MP261226.1012.A12345"
+                className={`${inputClass} font-mono`}
+              />
             </div>
             <div className="sm:col-span-2">
               <label className={labelClass}>Description / Additional Notes</label>
@@ -368,18 +510,19 @@ export function PaymentsView() {
             <div className="sm:col-span-2">
               <label className={labelClass}>Upload Payment Screenshot / Evidence</label>
               <div className="flex items-center gap-4">
-                <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-white border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-50 text-[#12326B]">
                   <Upload className="w-3.5 h-3.5" />
                   Attach Screenshot
                   <input type="file" accept="image/*" className="hidden" onChange={handleEvidence} />
                 </label>
-                {form.evidenceUrl && <span className="text-xs text-emerald-700">Screenshot attached</span>}
+                {form.evidenceUrl && <span className="text-xs font-medium text-emerald-700">Screenshot attached</span>}
               </div>
             </div>
           </div>
           <div className="pt-2 flex justify-end">
             <PrimaryButton type="submit" disabled={submitting} className="px-6 py-2.5">
-              {submitting ? 'Submitting...' : 'Submit Payment for Verification'}
+              <ShieldCheck className="w-4 h-4" />
+              {submitting ? 'Submitting...' : 'Submit Authorized Payment'}
             </PrimaryButton>
           </div>
         </form>
@@ -415,7 +558,13 @@ export function PaymentsView() {
                           {p.purpose === 'OTHER – SPECIFY PAYMENT PURPOSE' ? p.customPurpose : p.purpose}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-slate-700">
-                          {p.transactionRef}
+                          <div>{p.transactionRef}</div>
+                          {(p.paymentMethod || p.payerPhone) && (
+                            <div className="text-[11px] font-sans text-slate-500 mt-0.5">
+                              {p.paymentMethod || 'Mobile Money'}
+                              {p.payerPhone ? ` · ${p.payerPhone}` : ''}
+                            </div>
+                          )}
                           {isDup && (
                             <div className="text-red-700 flex items-center gap-1 text-[10px] mt-0.5">
                               <AlertTriangle className="w-3 h-3" /> Duplicate Ref
@@ -482,6 +631,8 @@ export function PaymentsView() {
             <dl className="grid grid-cols-2 gap-3 text-xs border-b border-slate-100 pb-4">
               <div><dt className="text-slate-500">Member</dt><dd className="font-medium text-slate-900 mt-0.5">{reviewItem.memberName} ({reviewItem.membershipId})</dd></div>
               <div><dt className="text-slate-500">Amount</dt><dd className="font-mono font-semibold text-slate-900 mt-0.5">{formatGHS(reviewItem.amount)}</dd></div>
+              <div><dt className="text-slate-500">Network</dt><dd className="font-medium text-slate-900 mt-0.5">{reviewItem.paymentMethod || 'MTN Mobile Money'}</dd></div>
+              <div><dt className="text-slate-500">Sender Number</dt><dd className="font-mono text-slate-900 mt-0.5">{reviewItem.payerPhone || '—'}</dd></div>
               <div><dt className="text-slate-500">Purpose</dt><dd className="text-slate-900 mt-0.5">{reviewItem.customPurpose || reviewItem.purpose}</dd></div>
               <div><dt className="text-slate-500">Transaction Ref</dt><dd className="font-mono text-slate-900 mt-0.5">{reviewItem.transactionRef}</dd></div>
               <div><dt className="text-slate-500">Date</dt><dd className="font-mono text-slate-900 mt-0.5">{formatDateGH(reviewItem.paymentDate)}</dd></div>

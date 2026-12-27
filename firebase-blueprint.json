@@ -230,6 +230,7 @@
         "amount": { "type": "number" },
         "paymentDate": { "type": "string", "maxLength": 20 },
         "paymentMethod": { "type": "string", "maxLength": 60 },
+        "payerPhone": { "type": "string", "maxLength": 30 },
         "transactionRef": { "type": "string", "maxLength": 100 },
         "evidenceUrl": { "type": "string", "maxLength": 300000 },
         "status": { "type": "string", "enum": ["Pending Verification", "Approved", "Rejected"] },

@@ -189,6 +189,7 @@ export interface PaymentSubmission {
   amount: number;
   paymentDate?: string;
   paymentMethod?: string;
+  payerPhone?: string;
   transactionRef: string;
   evidenceUrl?: string;
   status: 'Pending Verification' | 'Approved' | 'Rejected';

@@ -122,6 +122,56 @@ export const PAYMENT_PURPOSES = [
   'OTHER – SPECIFY PAYMENT PURPOSE',
 ];
 
+export interface MomoNetworkOption {
+  value: string;
+  label: string;
+  ussd: string;
+  color: string;
+  steps: (recipientNumber: string, recipientName: string, amount: string) => string[];
+}
+
+export const MOMO_NETWORKS: MomoNetworkOption[] = [
+  {
+    value: 'MTN Mobile Money',
+    label: 'MTN Mobile Money (MTN MoMo)',
+    ussd: '*170#',
+    color: 'from-[#FFCC00]/25 via-[#FFFBEB] to-white border-amber-300',
+    steps: (num, name, amt) => [
+      'Dial *170# on your MTN phone.',
+      'Select 1 (Transfer Money) → 1 (MoMo User).',
+      `Enter recipient number: ${num} (re-enter to confirm).`,
+      `Enter amount: GHS ${amt || '0.00'}.`,
+      `Confirm the account name reads "${name}" before entering your MoMo PIN.`,
+    ],
+  },
+  {
+    value: 'Telecel Cash',
+    label: 'Telecel Cash (formerly Vodafone Cash)',
+    ussd: '*110#',
+    color: 'from-[#E60000]/10 via-[#FFF5F5] to-white border-rose-300',
+    steps: (num, name, amt) => [
+      'Dial *110# on your Telecel phone.',
+      'Select 1 (Send Money) → 2 (Other Networks) → MTN.',
+      `Enter recipient number: ${num}.`,
+      `Enter amount: GHS ${amt || '0.00'}.`,
+      `Confirm the account name reads "${name}" before entering your Telecel Cash PIN.`,
+    ],
+  },
+  {
+    value: 'AirtelTigo Money',
+    label: 'AirtelTigo Money (ATMoney)',
+    ussd: '*110#',
+    color: 'from-[#0057B8]/10 via-[#EFF6FF] to-white border-blue-300',
+    steps: (num, name, amt) => [
+      'Dial *110# on your AirtelTigo phone.',
+      'Select 1 (Send Money) → 3 (Other Networks) → MTN.',
+      `Enter recipient number: ${num}.`,
+      `Enter amount: GHS ${amt || '0.00'}.`,
+      `Confirm the account name reads "${name}" before entering your ATMoney PIN.`,
+    ],
+  },
+];
+
 export const MUSIC_CATEGORIES = [
   'Hymns',
   'Anthems',
