@@ -224,6 +224,10 @@ export interface MusicResource {
   voiceArrangements?: string;
   lyrics?: string;
   scoreUrl?: string;
+  scoreFileName?: string;
+  scoreFileSize?: number;
+  scoreChunkCount?: number;
+  scoreMimeType?: string;
   audioUrl?: string;
   videoUrl?: string;
   approved: boolean;

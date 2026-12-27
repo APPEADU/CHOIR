@@ -272,12 +272,26 @@
         "voiceArrangements": { "type": "string", "maxLength": 120 },
         "lyrics": { "type": "string", "maxLength": 8000 },
         "scoreUrl": { "type": "string", "maxLength": 500 },
+        "scoreFileName": { "type": "string", "maxLength": 200 },
+        "scoreFileSize": { "type": "number", "minimum": 0, "maximum": 5242880 },
+        "scoreChunkCount": { "type": "number", "minimum": 0, "maximum": 20 },
+        "scoreMimeType": { "type": "string", "maxLength": 60 },
         "audioUrl": { "type": "string", "maxLength": 500 },
         "videoUrl": { "type": "string", "maxLength": 500 },
         "approved": { "type": "boolean" },
         "isDemo": { "type": "boolean" }
       },
       "required": ["title", "composer", "category", "approved"]
+    },
+    "MusicScoreChunk": {
+      "title": "Music Score PDF Chunk",
+      "description": "Base64 chunk of an uploaded PDF sheet music file stored under a music resource.",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 19 },
+        "data": { "type": "string", "maxLength": 550000 }
+      },
+      "required": ["index", "data"]
     },
     "DisciplinaryCase": {
       "title": "Disciplinary Case",
@@ -476,6 +490,7 @@
     "/paymentCategories/{id}": { "schema": { "type": "object" }, "description": "Configurable payment purposes." },
     "/receipts/{id}": { "schema": { "$ref": "#/entities/Receipt" }, "description": "Official digital payment receipts." },
     "/musicResources/{id}": { "schema": { "$ref": "#/entities/MusicResource" }, "description": "Digital music library." },
+    "/musicResources/{id}/scoreChunks/{chunkId}": { "schema": { "$ref": "#/entities/MusicScoreChunk" }, "description": "Chunked PDF score data for a music resource." },
     "/disciplinaryCases/{id}": { "schema": { "$ref": "#/entities/DisciplinaryCase" }, "description": "Confidential disciplinary cases." },
     "/robes/{id}": { "schema": { "$ref": "#/entities/Robe" }, "description": "Choir robe inventory and assignments." },
     "/meetings/{id}": { "schema": { "$ref": "#/entities/Meeting" }, "description": "Meetings and minutes." },

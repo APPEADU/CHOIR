@@ -388,7 +388,7 @@ service cloud.firestore {
 
     function isValidMusic(d) {
       return d.keys().hasAll(['title', 'composer', 'category', 'approved']) &&
-        d.keys().size() <= 18 &&
+        d.keys().size() <= 22 &&
         isStr(d.title, 160) &&
         isStr(d.composer, 120) &&
         isStr(d.category, 80) &&
@@ -398,10 +398,21 @@ service cloud.firestore {
         isOptStr(d, 'voiceArrangements', 160) &&
         isOptStr(d, 'lyrics', 10000) &&
         isOptStr(d, 'scoreUrl', 500) &&
+        isOptStr(d, 'scoreFileName', 200) &&
+        (!('scoreFileSize' in d) || (d.scoreFileSize is number && d.scoreFileSize >= 0 && d.scoreFileSize <= 5242880)) &&
+        (!('scoreChunkCount' in d) || (d.scoreChunkCount is int && d.scoreChunkCount >= 0 && d.scoreChunkCount <= 20)) &&
+        isOptStr(d, 'scoreMimeType', 60) &&
         isOptStr(d, 'audioUrl', 500) &&
         isOptStr(d, 'videoUrl', 500) &&
         isOptStr(d, 'createdAt', 50) &&
         isOptBool(d, 'isDemo');
+    }
+
+    function isValidScoreChunk(d) {
+      return d.keys().hasAll(['index', 'data']) &&
+        d.keys().size() == 2 &&
+        d.index is int && d.index >= 0 && d.index < 20 &&
+        d.data is string && d.data.size() > 0 && d.data.size() <= 550000;
     }
 
     function isValidDisciplinary(d) {
@@ -702,6 +713,21 @@ service cloud.firestore {
       allow list: if isSignedIn() && (resource.data.approved == true || isMusicStaff());
       allow create, update: if isValidId(id) && isMusicStaff() && isValidMusic(incoming());
       allow delete: if isValidId(id) && isMusicStaff();
+
+      match /scoreChunks/{chunkId} {
+        allow get: if isValidId(id) && isValidId(chunkId) && isSignedIn() && (
+          isMusicStaff() ||
+          (exists(/databases/$(database)/documents/musicResources/$(id)) &&
+           get(/databases/$(database)/documents/musicResources/$(id)).data.approved == true)
+        );
+        allow list: if isValidId(id) && isSignedIn() && (
+          isMusicStaff() ||
+          (exists(/databases/$(database)/documents/musicResources/$(id)) &&
+           get(/databases/$(database)/documents/musicResources/$(id)).data.approved == true)
+        );
+        allow create, update: if isValidId(id) && isValidId(chunkId) && isMusicStaff() && isValidScoreChunk(incoming());
+        allow delete: if isValidId(id) && isValidId(chunkId) && isMusicStaff();
+      }
     }
 
     // ---- Disciplinary Cases (Strictly Confidential) ----
