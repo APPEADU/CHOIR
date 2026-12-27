@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { collection, doc, getDocs, limit, query, setDoc, updateDoc } from 'firebase/firestore';
-import { Upload, RotateCcw, Save, Database, Trash2 } from 'lucide-react';
+import { collection, doc, getDocs, limit, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { Upload, RotateCcw, Save, Database, Trash2, Copy, Check } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { ALL_ROLES, DEFAULT_IMAGES, DEFAULT_SETTINGS, ROLE_RESPONSIBILITIES } from '../../lib/constants';
-import { AuditLog, SystemSettings, UserAccount, UserRole } from '../../types';
+import { AuditLog, ChoirMember, SystemSettings, UserAccount, UserRole } from '../../types';
 import { compressImageFile, logAudit } from '../../lib/utils';
 import { removeDemoData, seedDemoData } from '../../lib/demoData';
 import { PageHeader, PrimaryButton, SafeImage, SecondaryButton, inputClass, labelClass } from '../UI';
@@ -22,8 +22,11 @@ export function SettingsView() {
   const [saving, setSaving] = useState(false);
 
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [members, setMembers] = useState<ChoirMember[]>([]);
   const [audits, setAudits] = useState<AuditLog[]>([]);
   const [seeding, setSeeding] = useState(false);
+  const [copiedUid, setCopiedUid] = useState<string | null>(null);
+  const [linkingUid, setLinkingUid] = useState<string | null>(null);
 
   useEffect(() => {
     setDraft(settings);
@@ -31,11 +34,21 @@ export function SettingsView() {
 
   const loadAdminData = async () => {
     try {
-      const [uSnap, aSnap] = await Promise.all([
+      const [uSnap, mSnap, aSnap] = await Promise.all([
         getDocs(query(collection(db, 'users'), limit(200))),
+        getDocs(query(collection(db, 'members'), limit(300))),
         getDocs(query(collection(db, 'auditLogs'), limit(150))),
       ]);
-      setUsers(uSnap.docs.map((d) => d.data() as UserAccount));
+      setUsers(
+        uSnap.docs
+          .map((d) => d.data() as UserAccount)
+          .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''))
+      );
+      setMembers(
+        mSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<ChoirMember, 'id'>) }))
+          .sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''))
+      );
       setAudits(
         aSnap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLog, 'id'>) }))
@@ -97,6 +110,91 @@ export function SettingsView() {
       await loadAdminData();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const copyUid = async (uid: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(uid);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = uid;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setCopiedUid(uid);
+      notify('Auth UID copied to clipboard.', 'success');
+      window.setTimeout(() => {
+        setCopiedUid((curr) => (curr === uid ? null : curr));
+      }, 1800);
+    } catch {
+      notify('Unable to copy UID automatically. Please select and copy it manually.', 'error');
+    }
+  };
+
+  const linkUserToMember = async (targetUser: UserAccount, memberId: string) => {
+    setLinkingUid(targetUser.uid);
+    const now = new Date().toISOString();
+    try {
+      const batch = writeBatch(db);
+      const previouslyLinked = members.filter((m) => m.authUid === targetUser.uid);
+
+      if (!memberId) {
+        previouslyLinked.forEach((m) => {
+          batch.update(doc(db, 'members', m.id), { authUid: '', updatedAt: now });
+        });
+        batch.update(doc(db, 'users', targetUser.uid), { membershipId: '', updatedAt: now });
+        await batch.commit();
+        await logAudit(
+          'Administration',
+          'Unlinked Member Profile',
+          `${targetUser.email} unlinked from member record`,
+          userAccount?.displayName
+        );
+        notify(`Unlinked ${targetUser.displayName} from member records.`, 'info');
+      } else {
+        const selected = members.find((m) => m.id === memberId);
+        if (!selected) return;
+
+        // Clear any previous member links for this user
+        previouslyLinked
+          .filter((m) => m.id !== selected.id)
+          .forEach((m) => {
+            batch.update(doc(db, 'members', m.id), { authUid: '', updatedAt: now });
+          });
+
+        // Clear stale membershipId on a different user if this member was previously linked elsewhere
+        if (selected.authUid && selected.authUid !== targetUser.uid) {
+          const prevUserExists = users.some((u) => u.uid === selected.authUid);
+          if (prevUserExists) {
+            batch.update(doc(db, 'users', selected.authUid), { membershipId: '', updatedAt: now });
+          }
+        }
+
+        batch.update(doc(db, 'members', selected.id), { authUid: targetUser.uid, updatedAt: now });
+        batch.update(doc(db, 'users', targetUser.uid), {
+          membershipId: selected.membershipId,
+          updatedAt: now,
+        });
+        await batch.commit();
+        await logAudit(
+          'Administration',
+          'Linked Member Profile',
+          `${targetUser.email} -> ${selected.fullName} (${selected.membershipId})`,
+          userAccount?.displayName
+        );
+        notify(`Linked ${targetUser.displayName} to ${selected.fullName} (${selected.membershipId}).`, 'success');
+      }
+      await loadAdminData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `users/${targetUser.uid}`);
+    } finally {
+      setLinkingUid(null);
     }
   };
 
@@ -291,29 +389,97 @@ export function SettingsView() {
                   <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
                     <th className="px-4 py-3 font-medium">User</th>
                     <th className="px-4 py-3 font-medium">Email</th>
+                    <th className="px-4 py-3 font-medium">Auth UID</th>
+                    <th className="px-4 py-3 font-medium">Link to Member</th>
                     <th className="px-4 py-3 font-medium">Assigned Role</th>
                     <th className="px-4 py-3 font-medium">Account Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {users.map((u) => (
-                    <tr key={u.uid}>
-                      <td className="px-4 py-3 font-medium text-slate-900">{u.displayName}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">{u.email}</td>
-                      <td className="px-4 py-3">
-                        <select value={u.role} onChange={(e) => updateUserRole(u.uid, e.target.value as UserRole)} className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white">
-                          {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
-                        </select>
-                      </td>
-                      <td className="px-4 py-3">
-                        <select value={u.status} onChange={(e) => updateUserStatus(u.uid, e.target.value as UserAccount['status'])} className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white">
-                          <option value="active">active</option>
-                          <option value="suspended">suspended</option>
-                          <option value="pending">pending</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
+                  {users.map((u) => {
+                    const linkedMember = members.find((m) => m.authUid === u.uid);
+                    const shortUid =
+                      u.uid.length > 14 ? `${u.uid.slice(0, 6)}…${u.uid.slice(-5)}` : u.uid;
+                    return (
+                      <tr key={u.uid}>
+                        <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
+                          {u.displayName}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                          {u.email}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-slate-50">
+                            <span
+                              className="font-mono text-[11px] text-slate-700 select-all"
+                              title={u.uid}
+                            >
+                              {shortUid}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyUid(u.uid)}
+                              className="p-0.5 text-slate-500 hover:text-[#122B56] transition-colors cursor-pointer"
+                              title="Copy full Auth UID"
+                              aria-label={`Copy Auth UID for ${u.displayName}`}
+                            >
+                              {copiedUid === u.uid ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-700" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={linkedMember?.id || ''}
+                            disabled={linkingUid === u.uid}
+                            onChange={(e) => linkUserToMember(u, e.target.value)}
+                            className="max-w-[230px] px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white disabled:opacity-60"
+                            aria-label={`Link member profile for ${u.displayName}`}
+                          >
+                            <option value="">— Unlinked —</option>
+                            {members.map((m) => {
+                              const linkedOther = Boolean(m.authUid && m.authUid !== u.uid);
+                              return (
+                                <option key={m.id} value={m.id}>
+                                  {m.fullName} ({m.membershipId})
+                                  {linkedOther ? ' · linked' : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={u.role}
+                            onChange={(e) => updateUserRole(u.uid, e.target.value as UserRole)}
+                            className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white"
+                          >
+                            {ALL_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            value={u.status}
+                            onChange={(e) =>
+                              updateUserStatus(u.uid, e.target.value as UserAccount['status'])
+                            }
+                            className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white"
+                          >
+                            <option value="active">active</option>
+                            <option value="suspended">suspended</option>
+                            <option value="pending">pending</option>
+                          </select>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
