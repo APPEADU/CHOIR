@@ -603,7 +603,7 @@ service cloud.firestore {
     // ---- Leadership Appointments ----
     match /leadershipAppointments/{id} {
       allow get: if isValidId(id);
-      allow list: if resource.data.status in ['Current', 'Historical', 'Transitioned'];
+      allow list: if isAdmin() || resource.data.status in ['Current', 'Historical', 'Transitioned'];
       allow create, update: if isValidId(id) && isAdmin() && isValidLeadership(incoming());
       allow delete: if isValidId(id) && isAdmin();
     }
@@ -624,7 +624,7 @@ service cloud.firestore {
     // ---- Rehearsals ----
     match /rehearsals/{id} {
       allow get: if isValidId(id) && isSignedIn();
-      allow list: if isSignedIn() && resource.data.status in ['Scheduled', 'Completed', 'Cancelled'];
+      allow list: if isAdmin() || (isSignedIn() && resource.data.status in ['Scheduled', 'Completed', 'Cancelled']);
       allow create, update: if isValidId(id) && isAttendanceStaff() && isValidRehearsal(incoming());
       allow delete: if isValidId(id) && isAttendanceStaff();
     }
@@ -715,7 +715,7 @@ service cloud.firestore {
     // ---- Robes ----
     match /robes/{id} {
       allow get: if isValidId(id) && isSignedIn();
-      allow list: if isSignedIn() && resource.data.status in ['Available', 'Issued', 'Maintenance', 'Missing'];
+      allow list: if isAdmin() || (isSignedIn() && resource.data.status in ['Available', 'Issued', 'Maintenance', 'Missing']);
       allow create, update: if isValidId(id) && isRobeStaff() && isValidRobe(incoming());
       allow delete: if isValidId(id) && isAdmin();
     }
@@ -754,14 +754,14 @@ service cloud.firestore {
 
     match /galleryPhotos/{id} {
       allow get: if isValidId(id);
-      allow list: if resource.data.type == 'photo';
+      allow list: if isAdmin() || resource.data.type == 'photo';
       allow create, update: if isValidId(id) && isGalleryStaff() && isValidMedia(incoming());
       allow delete: if isValidId(id) && isGalleryStaff();
     }
 
     match /galleryVideos/{id} {
       allow get: if isValidId(id);
-      allow list: if resource.data.type == 'video';
+      allow list: if isAdmin() || resource.data.type == 'video';
       allow create, update: if isValidId(id) && isGalleryStaff() && isValidMedia(incoming());
       allow delete: if isValidId(id) && isGalleryStaff();
     }
@@ -769,7 +769,7 @@ service cloud.firestore {
     // ---- Archives ----
     match /archives/{id} {
       allow get: if isValidId(id);
-      allow list: if resource.data.year is string;
+      allow list: if isAdmin() || resource.data.year != '';
       allow create, update: if isValidId(id) && isGalleryStaff() && isValidArchive(incoming());
       allow delete: if isValidId(id) && isAdmin();
     }

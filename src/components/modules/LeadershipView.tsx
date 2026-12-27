@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, deleteDoc, doc, getDocs, limit, query, setDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, limit, query, setDoc, where } from 'firebase/firestore';
 import { Plus, Edit2, Trash2, Upload } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
@@ -44,7 +44,13 @@ export function LeadershipView() {
   const load = async () => {
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, 'leadershipAppointments'), limit(100)));
+      const snap = await getDocs(
+        query(
+          collection(db, 'leadershipAppointments'),
+          where('status', 'in', ['Current', 'Historical', 'Transitioned']),
+          limit(100)
+        )
+      );
       setItems(
         snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<LeadershipAppointment, 'id'>) }))

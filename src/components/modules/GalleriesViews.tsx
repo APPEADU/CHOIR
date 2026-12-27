@@ -261,7 +261,7 @@ export function ArchivesView() {
   const load = async () => {
     setLoading(true);
     try {
-      const snap = await getDocs(query(collection(db, 'archives'), limit(150)));
+      const snap = await getDocs(query(collection(db, 'archives'), where('year', '!=', ''), limit(150)));
       setItems(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ArchiveItem, 'id'>) })).sort((a, b) => a.year.localeCompare(b.year)));
     } finally {
       setLoading(false);

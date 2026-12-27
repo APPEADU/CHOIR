@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { db } from '../../lib/firebase';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../lib/exports';
@@ -24,7 +24,7 @@ export function ReportsView() {
           getDocs(query(collection(db, 'attendance'), limit(600))).catch(() => null),
           getDocs(query(collection(db, 'income'), limit(300))).catch(() => null),
           getDocs(query(collection(db, 'expenses'), limit(300))).catch(() => null),
-          getDocs(query(collection(db, 'robes'), limit(200))).catch(() => null),
+          getDocs(query(collection(db, 'robes'), where('status', 'in', ['Available', 'Issued', 'Maintenance', 'Missing']), limit(200))).catch(() => null),
         ]);
         if (m) setMembers(m.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChoirMember, 'id'>) })));
         if (a) setAttendance(a.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AttendanceRecord, 'id'>) })));
