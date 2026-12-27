@@ -121,7 +121,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-[#0A1833] text-slate-200">
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#08152E] via-[#0F2652] to-[#0A1833] text-slate-200">
       <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
         <button
           onClick={() => {
@@ -168,10 +168,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                         setRoute(item.id);
                         setSidebarOpen(false);
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer ${
                         active
-                          ? 'bg-[#1A3A70] text-white'
-                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#244E96] to-[#1A3A70] text-white shadow-sm ring-1 ring-[#EBDCB8]/25'
+                          : 'text-slate-300 hover:bg-white/8 hover:text-white'
                       }`}
                     >
                       <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#EBDCB8]' : 'text-slate-400'}`} />
@@ -214,7 +214,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC]">
+    <div className="min-h-screen flex bg-gradient-to-br from-[#EEF3FA] via-[#F7F9FC] to-[#F7F3EA]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
         {sidebarContent}
@@ -230,7 +230,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(true)}
