@@ -38,6 +38,7 @@ import {
   inputClass,
   labelClass,
 } from '../UI';
+import { MemberSelect } from '../MemberSelect';
 
 export function PaymentsView() {
   const { userAccount, linkedMember, settings, notify } = useApp();
@@ -319,14 +320,19 @@ export function PaymentsView() {
       ) : tab === 'submit' ? (
         <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-5 max-w-3xl">
           <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Full Name *</label>
-              <input required value={form.memberName} onChange={(e) => setForm({ ...form, memberName: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className={labelClass}>Membership ID *</label>
-              <input required value={form.membershipId} onChange={(e) => setForm({ ...form, membershipId: e.target.value })} placeholder="AESDAC-2026-001" className={`${inputClass} font-mono`} />
-            </div>
+            <MemberSelect
+              label="Member Name"
+              idLabel="Membership ID"
+              nameValue={form.memberName}
+              idValue={form.membershipId}
+              onSelect={(m) =>
+                setForm((prev) => ({
+                  ...prev,
+                  memberName: m.fullName,
+                  membershipId: m.membershipId,
+                }))
+              }
+            />
             <div className="sm:col-span-2">
               <label className={labelClass}>Payment Purpose *</label>
               <select value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className={inputClass}>

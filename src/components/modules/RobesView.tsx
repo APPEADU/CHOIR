@@ -19,6 +19,7 @@ import {
   inputClass,
   labelClass,
 } from '../UI';
+import { MemberSelect } from '../MemberSelect';
 
 const BLANK: Omit<Robe, 'id'> = {
   robeId: '',
@@ -224,8 +225,19 @@ export function RobesView() {
 
       <Modal open={Boolean(issueTarget)} onClose={() => setIssueTarget(null)} title={`Issue Robe ${issueTarget?.robeId}`} maxWidth="max-w-md">
         <form onSubmit={handleIssue} className="space-y-4">
-          <div><label className={labelClass}>Member Full Name *</label><input required value={issueForm.issuedToName} onChange={(e) => setIssueForm({ ...issueForm, issuedToName: e.target.value })} className={inputClass} /></div>
-          <div><label className={labelClass}>Membership ID *</label><input required value={issueForm.issuedToId} onChange={(e) => setIssueForm({ ...issueForm, issuedToId: e.target.value })} className={`${inputClass} font-mono`} /></div>
+          <MemberSelect
+            label="Member Full Name"
+            idLabel="Membership ID"
+            nameValue={issueForm.issuedToName}
+            idValue={issueForm.issuedToId}
+            onSelect={(m) =>
+              setIssueForm((prev) => ({
+                ...prev,
+                issuedToName: m.fullName,
+                issuedToId: m.membershipId,
+              }))
+            }
+          />
           <div><label className={labelClass}>Expected Return Date</label><input type="date" value={issueForm.dueReturnDate} onChange={(e) => setIssueForm({ ...issueForm, dueReturnDate: e.target.value })} className={inputClass} /></div>
           <div className="flex justify-end gap-2"><SecondaryButton onClick={() => setIssueTarget(null)}>Cancel</SecondaryButton><PrimaryButton type="submit">Confirm Issuance</PrimaryButton></div>
         </form>

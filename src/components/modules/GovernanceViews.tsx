@@ -17,6 +17,7 @@ import {
   inputClass,
   labelClass,
 } from '../UI';
+import { MemberSelect } from '../MemberSelect';
 
 /* ---------------- ANNOUNCEMENTS ---------------- */
 export function AnnouncementsView() {
@@ -271,8 +272,19 @@ export function WelfareView() {
       )}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record Welfare Care Activity" maxWidth="max-w-md">
         <form onSubmit={handleSave} className="space-y-4">
-          <div><label className={labelClass}>Member Name *</label><input required value={form.memberName} onChange={(e) => setForm({ ...form, memberName: e.target.value })} className={inputClass} /></div>
-          <div><label className={labelClass}>Membership ID</label><input value={form.membershipId} onChange={(e) => setForm({ ...form, membershipId: e.target.value })} className={`${inputClass} font-mono`} /></div>
+          <MemberSelect
+            label="Member Name"
+            idLabel="Membership ID"
+            nameValue={form.memberName}
+            idValue={form.membershipId || ''}
+            onSelect={(m) =>
+              setForm((prev) => ({
+                ...prev,
+                memberName: m.fullName,
+                membershipId: m.membershipId,
+              }))
+            }
+          />
           <div className="grid grid-cols-2 gap-3">
             <div><label className={labelClass}>Category</label><select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputClass}>{WELFARE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></div>
             <div><label className={labelClass}>Date *</label><input type="date" required value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={inputClass} /></div>
@@ -372,8 +384,20 @@ export function DisciplinaryView() {
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className={labelClass}>Case Number</label><input required value={form.caseNumber} onChange={(e) => setForm({ ...form, caseNumber: e.target.value })} className={`${inputClass} font-mono`} /></div>
             <div><label className={labelClass}>Incident Date *</label><input type="date" required value={form.incidentDate} onChange={(e) => setForm({ ...form, incidentDate: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Subject Name *</label><input required value={form.subjectName} onChange={(e) => setForm({ ...form, subjectName: e.target.value })} className={inputClass} /></div>
-            <div><label className={labelClass}>Membership ID</label><input value={form.membershipId} onChange={(e) => setForm({ ...form, membershipId: e.target.value })} className={`${inputClass} font-mono`} /></div>
+            <MemberSelect
+              label="Subject Member Name"
+              idLabel="Membership ID"
+              nameValue={form.subjectName}
+              idValue={form.membershipId || ''}
+              allowCustom
+              onSelect={(m) =>
+                setForm((prev) => ({
+                  ...prev,
+                  subjectName: m.fullName,
+                  membershipId: m.membershipId,
+                }))
+              }
+            />
             <div><label className={labelClass}>Outcome / Recommendation</label><select value={form.outcome} onChange={(e) => setForm({ ...form, outcome: e.target.value })} className={inputClass}>{['Verbal Warning', 'Written Warning', 'Counselling', 'Reprimand', 'Temporary Suspension', 'Referred to Church Leadership'].map((o) => <option key={o}>{o}</option>)}</select></div>
             <div><label className={labelClass}>Status</label><select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as DisciplinaryCase['status'] })} className={inputClass}>{['Open', 'Under Investigation', 'Hearing Scheduled', 'Resolved', 'Appealed', 'Closed'].map((s) => <option key={s}>{s}</option>)}</select></div>
             <div><label className={labelClass}>Investigation Panel</label><input value={form.panel} onChange={(e) => setForm({ ...form, panel: e.target.value })} className={inputClass} /></div>

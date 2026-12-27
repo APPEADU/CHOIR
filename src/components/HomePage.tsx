@@ -235,7 +235,27 @@ export function HomePage() {
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif font-medium text-white leading-[1.08] tracking-tight mb-5">
               {settings.tagline}
             </h1>
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed mb-8">
+            <div className="mb-6 pt-3 pb-3 border-y border-white/20 max-w-md space-y-1 text-sm sm:text-base font-serif italic text-[#EBDCB8]">
+              <div>
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                  Sing:
+                </span>
+                Praises to God
+              </div>
+              <div>
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                  Sing:
+                </span>
+                Chosen for Mission
+              </div>
+              <div>
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                  Sing:
+                </span>
+                To Win Souls for Christ
+              </div>
+            </div>
+            <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed mb-7">
               Unified in Christian worship, spiritual discipline, and choral excellence — serving the sanctuary and community every Sabbath.
             </p>
             <div className="flex flex-wrap items-center gap-4">

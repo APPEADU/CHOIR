@@ -19,6 +19,7 @@ import {
   inputClass,
   labelClass,
 } from '../UI';
+import { MemberSelect } from '../MemberSelect';
 
 export function FinanceView() {
   const { userAccount, notify } = useApp();
@@ -325,8 +326,19 @@ export function FinanceView() {
       {/* Assess Due Modal */}
       <Modal open={dueOpen} onClose={() => setDueOpen(false)} title="Assess Member Due" maxWidth="max-w-md">
         <form onSubmit={saveDue} className="space-y-4">
-          <div><label className={labelClass}>Membership ID *</label><input required value={dueForm.membershipId} onChange={(e) => setDueForm({ ...dueForm, membershipId: e.target.value })} className={`${inputClass} font-mono`} /></div>
-          <div><label className={labelClass}>Member Name *</label><input required value={dueForm.memberName} onChange={(e) => setDueForm({ ...dueForm, memberName: e.target.value })} className={inputClass} /></div>
+          <MemberSelect
+            label="Member Name"
+            idLabel="Membership ID"
+            nameValue={dueForm.memberName}
+            idValue={dueForm.membershipId}
+            onSelect={(m) =>
+              setDueForm((prev) => ({
+                ...prev,
+                memberName: m.fullName,
+                membershipId: m.membershipId,
+              }))
+            }
+          />
           <div><label className={labelClass}>Title *</label><input required value={dueForm.title} onChange={(e) => setDueForm({ ...dueForm, title: e.target.value })} className={inputClass} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className={labelClass}>Amount Due (GHS)</label><input type="number" required value={dueForm.amountDue} onChange={(e) => setDueForm({ ...dueForm, amountDue: e.target.value })} className={`${inputClass} font-mono`} /></div>

@@ -16,6 +16,7 @@ import {
   inputClass,
   labelClass,
 } from '../UI';
+import { MemberSelect } from '../MemberSelect';
 
 const BLANK: Omit<LeadershipAppointment, 'id'> = {
   position: '',
@@ -188,18 +189,24 @@ export function LeadershipView() {
             </label>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <div>
+            <div className="sm:col-span-2">
               <label className={labelClass}>Position / Office *</label>
               <input required value={form.position} onChange={(e) => setForm({ ...form, position: e.target.value })} placeholder="e.g. Choir Secretary" className={inputClass} />
             </div>
-            <div>
-              <label className={labelClass}>Officer Name *</label>
-              <input required value={form.officerName} onChange={(e) => setForm({ ...form, officerName: e.target.value })} className={inputClass} />
-            </div>
-            <div>
-              <label className={labelClass}>Membership ID</label>
-              <input value={form.membershipId} onChange={(e) => setForm({ ...form, membershipId: e.target.value })} className={`${inputClass} font-mono`} />
-            </div>
+            <MemberSelect
+              label="Officer Name"
+              idLabel="Membership ID"
+              nameValue={form.officerName}
+              idValue={form.membershipId || ''}
+              allowCustom
+              onSelect={(m) =>
+                setForm((prev) => ({
+                  ...prev,
+                  officerName: m.fullName,
+                  membershipId: m.membershipId,
+                }))
+              }
+            />
             <div>
               <label className={labelClass}>Committee</label>
               <input value={form.committee} onChange={(e) => setForm({ ...form, committee: e.target.value })} className={inputClass} />
