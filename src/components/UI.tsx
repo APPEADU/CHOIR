@@ -66,15 +66,11 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="page-header-banner relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B1E45] via-[#163A76] to-[#1D4E89] px-6 py-5 sm:px-7 sm:py-6 mb-6 shadow-md text-white">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-[#E5B85C]/25 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#E5B85C] via-[#FDE68A] to-[#34D399]"
-      />
+    <div className="page-header-banner relative z-20 rounded-2xl bg-gradient-to-r from-[#0B1E45] via-[#163A76] to-[#1D4E89] px-6 py-5 sm:px-7 sm:py-6 mb-6 shadow-md text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div className="absolute -top-20 -right-16 w-56 h-56 rounded-full bg-[#E5B85C]/25 blur-3xl" />
+        <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#E5B85C] via-[#FDE68A] to-[#34D399]" />
+      </div>
       <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-serif font-semibold text-white tracking-tight leading-tight">
@@ -219,8 +215,8 @@ export function ExportMenu({
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 mt-1.5 w-44 z-30 bg-white border border-blue-200/80 rounded-xl shadow-xl py-1 overflow-hidden">
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 mt-1.5 w-44 z-40 bg-white border border-blue-200/80 rounded-xl shadow-xl py-1 overflow-hidden">
             {onExcel && (
               <button
                 onClick={() => {
