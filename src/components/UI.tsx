@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Download, FileSpreadsheet, FileText, FileDown, Music2 } from 'lucide-react';
 import { getInitials } from '../lib/utils';
 
@@ -18,6 +18,10 @@ export function SafeImage({
   fallbackText?: string;
 }) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (!src || failed) {
     return (

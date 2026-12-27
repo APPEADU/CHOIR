@@ -9,6 +9,7 @@ export interface SelectedMemberValue {
   membershipId: string;
   fullName: string;
   voiceCategory?: string;
+  photoUrl?: string;
 }
 
 export function MemberSelect({
@@ -77,9 +78,10 @@ export function MemberSelect({
         membershipId: chosen.membershipId,
         fullName: chosen.fullName,
         voiceCategory: chosen.voiceCategory,
+        photoUrl: chosen.photoUrl || '',
       });
     } else {
-      onSelect({ membershipId: '', fullName: '' });
+      onSelect({ membershipId: '', fullName: '', photoUrl: '' });
     }
   };
 

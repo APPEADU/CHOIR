@@ -176,10 +176,32 @@ export function SettingsView() {
           }
         }
 
-        batch.update(doc(db, 'members', selected.id), { authUid: targetUser.uid, updatedAt: now });
+        const sharedPhoto = selected.photoUrl || targetUser.photoUrl || '';
+        const safeSharedPhoto = sharedPhoto.length <= 350000 ? sharedPhoto : '';
+
+        batch.update(doc(db, 'members', selected.id), {
+          authUid: targetUser.uid,
+          updatedAt: now,
+          ...(!selected.photoUrl && safeSharedPhoto ? { photoUrl: safeSharedPhoto } : {}),
+        });
+        if (!selected.photoUrl && safeSharedPhoto) {
+          batch.set(
+            doc(db, 'memberDirectory', selected.id),
+            {
+              membershipId: selected.membershipId,
+              fullName: selected.fullName,
+              voiceCategory: selected.voiceCategory,
+              status: selected.status,
+              consentGallery: Boolean(selected.consentGallery),
+              photoUrl: safeSharedPhoto,
+            },
+            { merge: true }
+          );
+        }
         batch.update(doc(db, 'users', targetUser.uid), {
           membershipId: selected.membershipId,
           updatedAt: now,
+          ...(!targetUser.photoUrl && safeSharedPhoto ? { photoUrl: safeSharedPhoto } : {}),
         });
         await batch.commit();
         await logAudit(

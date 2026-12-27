@@ -66,6 +66,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     firebaseUser,
     emailVerified,
     userAccount,
+    linkedMember,
     isActualAdmin,
     previewRole,
     setPreviewRole,
@@ -280,7 +281,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0">
               <SafeImage
-                src={userAccount?.photoUrl}
+                src={linkedMember?.photoUrl || userAccount?.photoUrl}
                 alt={userAccount?.displayName || 'User'}
                 fallbackText={userAccount?.displayName}
                 className="w-full h-full object-cover"
