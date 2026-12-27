@@ -240,19 +240,19 @@ export function HomePage() {
                 <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
                   Sing:
                 </span>
-                Praises to God
+                I Will Go!
               </div>
               <div>
                 <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
                   Sing:
                 </span>
-                Chosen for Mission
+                Chosen For Mission!
               </div>
               <div>
                 <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
                   Sing:
                 </span>
-                To Win Souls for Christ
+                To Win Souls For Christ!
               </div>
             </div>
             <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed mb-7">
