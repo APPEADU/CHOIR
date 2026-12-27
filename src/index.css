@@ -23,9 +23,26 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    color: #0F172A;
+    caret-color: #122B56;
+    background-color: #FFFFFF;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #94A3B8;
   }
 
   h1, h2, .font-editorial {
