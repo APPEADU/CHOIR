@@ -119,6 +119,11 @@ export function MemberSelect({
             className={`${inputClass} mt-2`}
           />
         )}
+        {!loading && members.length === 0 && !allowCustom && (
+          <p className="text-[11px] text-amber-700 mt-1">
+            No registered members yet. Add members under the Members module first.
+          </p>
+        )}
       </div>
       <div>
         <label className={labelClass}>
@@ -132,8 +137,15 @@ export function MemberSelect({
             onSelect({ membershipId: e.target.value.toUpperCase(), fullName: nameValue })
           }
           placeholder="Auto-filled when member is selected"
-          className={`${inputClass} font-mono ${!customMode ? 'bg-slate-50 text-slate-700' : ''}`}
+          className={`${inputClass} font-mono ${!customMode ? 'bg-slate-50 text-slate-700 cursor-default' : ''}`}
         />
+        {!customMode && (
+          <p className="text-[11px] text-slate-500 mt-1">
+            {allowCustom
+              ? 'Auto-filled from dropdown, or pick "Other / Enter manually".'
+              : 'Auto-filled when you pick a member from the dropdown.'}
+          </p>
+        )}
       </div>
     </div>
   );
