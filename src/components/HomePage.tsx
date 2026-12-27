@@ -158,17 +158,17 @@ export function HomePage() {
     <div className="min-h-screen bg-[#FFFFFF] text-slate-900">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-8">
           {/* Zone 1: Single-line Wordmark */}
           <a
             href="#top"
-            className="flex items-center gap-2.5 text-lg font-serif font-semibold tracking-tight text-[#122B56] whitespace-nowrap shrink-0"
+            className="flex items-center gap-3 text-xl sm:text-2xl lg:text-[28px] font-serif font-bold tracking-tight text-[#122B56] whitespace-nowrap shrink-0"
           >
             <img
               src={settings.logoUrl || DEFAULT_IMAGES.logo}
               alt={settings.choirName}
               referrerPolicy="no-referrer"
-              className="w-8 h-8 rounded-full object-contain border border-slate-200 bg-white"
+              className="w-10 h-10 rounded-full object-contain border border-slate-200 bg-white shrink-0"
             />
             {settings.choirName}
           </a>
@@ -224,38 +224,38 @@ export function HomePage() {
           alt="Ashongman Estate SDA Church Sanctuary"
           objectPosition={settings.bannerPos || '50% 45%'}
           zoom={settings.bannerZoom || 1}
-          className="absolute inset-0 w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full object-cover brightness-110 contrast-[1.03]"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0A1833]/90 via-[#0A1833]/50 to-[#0A1833]/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0A1833]/65 via-[#0A1833]/20 to-transparent" />
         <div className="relative z-10 max-w-7xl mx-auto px-6 h-full flex flex-col justify-end pb-14 lg:pb-20">
-          <div className="max-w-3xl">
+          <div className="max-w-3xl [text-shadow:0_1px_10px_rgba(10,24,51,0.65)]">
             <div className="text-xs font-medium tracking-[0.18em] text-[#EBDCB8] uppercase mb-3">
               {settings.churchName} · Accra, Ghana
             </div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif font-medium text-white leading-[1.08] tracking-tight mb-5">
               {settings.tagline}
             </h1>
-            <div className="mb-6 pt-3 pb-3 border-y border-white/20 max-w-md space-y-1 text-sm sm:text-base font-serif italic text-[#EBDCB8]">
+            <div className="mb-6 pt-3 pb-3 border-y border-white/25 max-w-md space-y-1 text-sm sm:text-base font-serif italic text-[#EBDCB8]">
               <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
                   Sing:
                 </span>
                 I Will Go!
               </div>
               <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
                   Sing:
                 </span>
                 Chosen For Mission!
               </div>
               <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/80 mr-2">
+                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
                   Sing:
                 </span>
                 To Win Souls For Christ!
               </div>
             </div>
-            <p className="text-base sm:text-lg text-slate-200 max-w-2xl leading-relaxed mb-7">
+            <p className="text-base sm:text-lg text-white max-w-2xl leading-relaxed mb-7">
               Unified in Christian worship, spiritual discipline, and choral excellence — serving the sanctuary and community every Sabbath.
             </p>
             <div className="flex flex-wrap items-center gap-4">
