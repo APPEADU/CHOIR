@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
   User,
   onAuthStateChanged,
@@ -28,7 +28,7 @@ import {
   testConnection,
 } from '../lib/firebase';
 import { DEFAULT_SETTINGS } from '../lib/constants';
-import { AppRoute, ChoirMember, SystemSettings, UserAccount } from '../types';
+import { AppRoute, ChoirMember, SystemSettings, UserAccount, UserRole } from '../types';
 import { logAudit } from '../lib/utils';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
@@ -43,6 +43,9 @@ interface AppContextValue {
   firebaseUser: User | null;
   emailVerified: boolean;
   userAccount: UserAccount | null;
+  isActualAdmin: boolean;
+  previewRole: UserRole | null;
+  setPreviewRole: (role: UserRole | null) => void;
   linkedMember: ChoirMember | null;
   settings: SystemSettings;
   route: AppRoute;
@@ -67,7 +70,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [emailVerified, setEmailVerified] = useState(false);
-  const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
+  const [actualUserAccount, setActualUserAccount] = useState<UserAccount | null>(null);
+  const [previewRole, setPreviewRoleState] = useState<UserRole | null>(null);
   const [linkedMember, setLinkedMember] = useState<ChoirMember | null>(null);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [route, setRouteState] = useState<AppRoute>('home');
@@ -144,7 +148,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      setUserAccount(account);
+      setActualUserAccount(account);
 
       // Look up linked membership record by authUid
       const memQuery = query(
@@ -171,7 +175,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (u) {
         await loadUserAndMember(u);
       } else {
-        setUserAccount(null);
+        setActualUserAccount(null);
+        setPreviewRoleState(null);
         setLinkedMember(null);
       }
       setAuthReady(true);
@@ -227,12 +232,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     await signOut(auth);
-    setUserAccount(null);
+    setActualUserAccount(null);
+    setPreviewRoleState(null);
     setLinkedMember(null);
     setEmailVerified(false);
     setRoute('home');
     notify('You have been signed out safely.', 'info');
   };
+
+  const isActualAdmin = actualUserAccount?.role === 'System Administrator';
+
+  const setPreviewRole = useCallback(
+    (role: UserRole | null) => {
+      if (!isActualAdmin) return;
+      if (!role || role === 'System Administrator') {
+        setPreviewRoleState(null);
+        notify('Returned to System Administrator view.', 'info');
+      } else {
+        setPreviewRoleState(role);
+        notify(`Previewing portal layout as ${role}.`, 'info');
+      }
+    },
+    [isActualAdmin, notify]
+  );
+
+  const effectiveUserAccount = useMemo<UserAccount | null>(() => {
+    if (!actualUserAccount) return null;
+    if (isActualAdmin && previewRole) {
+      return { ...actualUserAccount, role: previewRole };
+    }
+    return actualUserAccount;
+  }, [actualUserAccount, isActualAdmin, previewRole]);
 
   const refreshProfile = async () => {
     if (auth.currentUser) {
@@ -246,7 +276,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         authReady,
         firebaseUser,
         emailVerified,
-        userAccount,
+        userAccount: effectiveUserAccount,
+        isActualAdmin,
+        previewRole: isActualAdmin ? previewRole : null,
+        setPreviewRole,
         linkedMember,
         settings,
         route,

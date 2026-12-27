@@ -23,10 +23,11 @@ import {
   X,
   Home,
   KeyRound,
+  Eye,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { AppRoute, UserRole } from '../types';
-import { DEFAULT_IMAGES, ROLE_GROUPS } from '../lib/constants';
+import { ALL_ROLES, DEFAULT_IMAGES, ROLE_GROUPS } from '../lib/constants';
 import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import { canAccess } from '../lib/utils';
 import { Modal, PrimaryButton, SecondaryButton, SafeImage, inputClass, labelClass } from './UI';
@@ -65,6 +66,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     firebaseUser,
     emailVerified,
     userAccount,
+    isActualAdmin,
+    previewRole,
+    setPreviewRole,
     settings,
     route,
     setRoute,
@@ -241,9 +245,38 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            {isActualAdmin && (
+              <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5">
+                <Eye className="w-3.5 h-3.5 text-[#122B56] shrink-0" />
+                <label htmlFor="preview-role-select" className="hidden md:inline text-[11px] font-medium text-slate-600 whitespace-nowrap">
+                  Preview as
+                </label>
+                <select
+                  id="preview-role-select"
+                  value={previewRole || 'System Administrator'}
+                  onChange={(e) => {
+                    const next = e.target.value as UserRole;
+                    setPreviewRole(next === 'System Administrator' ? null : next);
+                    if (route === 'settings' && next !== 'System Administrator') {
+                      setRoute('dashboard');
+                    }
+                  }}
+                  className="bg-transparent text-xs font-medium text-[#122B56] focus:outline-none cursor-pointer max-w-[140px] sm:max-w-none"
+                  aria-label="Preview portal as role"
+                >
+                  {ALL_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r === 'System Administrator' ? 'Admin (Actual)' : r}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="hidden sm:block text-right leading-tight">
               <div className="text-xs font-semibold text-slate-900">{userAccount?.displayName}</div>
-              <div className="text-[11px] text-slate-500">{userAccount?.role}</div>
+              <div className="text-[11px] text-slate-500">
+                {previewRole ? `${previewRole} (Preview)` : userAccount?.role}
+              </div>
             </div>
             <div className="w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0">
               <SafeImage
@@ -257,6 +290,19 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
+          {isActualAdmin && previewRole && (
+            <div className="mb-6 rounded-xl border border-[#B4842E]/40 bg-[#FBF6EB] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs text-[#5E4312]">
+                <Eye className="w-4 h-4 text-[#B4842E] shrink-0" />
+                <span>
+                  Previewing portal layout as <strong className="font-semibold">{previewRole}</strong>. Database permissions remain System Administrator.
+                </span>
+              </div>
+              <SecondaryButton onClick={() => setPreviewRole(null)} className="py-1.5 px-3 text-xs">
+                Exit Preview
+              </SecondaryButton>
+            </div>
+          )}
           {needsAdminEmailVerification && (
             <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="text-xs text-amber-950 leading-relaxed">
