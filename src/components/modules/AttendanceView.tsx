@@ -267,36 +267,182 @@ export function AttendanceView() {
     'Recorded By': r.recordedBy || '',
   }));
 
+  const exportAttendance = (format: 'csv' | 'excel' | 'pdf') => {
+    if (records.length === 0) {
+      notify('No attendance records available to export.', 'info');
+      return;
+    }
+    if (format === 'excel') {
+      exportToExcel('AESDAC_Attendance_Report', 'Attendance', exportRows);
+    } else if (format === 'csv') {
+      exportToCSV('AESDAC_Attendance_Report', exportRows);
+    } else {
+      exportToPDF(
+        'AESDAC_Attendance_Report',
+        isStaff ? 'Choir Attendance Report' : 'Personal Attendance History',
+        `${records.length} record(s) · ${pct}% overall rate`,
+        ['Date', 'Activity', 'Type', 'ID', 'Member', 'Voice', 'Status', 'Notes'],
+        records.map((r) => [
+          formatDateGH(r.eventDate),
+          r.eventTitle,
+          r.eventType || 'Rehearsal',
+          r.membershipId,
+          r.memberName,
+          r.voiceCategory || '—',
+          r.status,
+          r.notes || '—',
+        ])
+      );
+    }
+  };
+
+  const exportRehearsals = (format: 'csv' | 'excel' | 'pdf') => {
+    if (rehearsals.length === 0) {
+      notify('No rehearsals available to export.', 'info');
+      return;
+    }
+    const rows = rehearsals.map((r) => ({
+      Date: formatDateGH(r.date),
+      Time: `${r.startTime || ''}${r.endTime ? ` - ${r.endTime}` : ''}`.trim() || '—',
+      Title: r.title,
+      Venue: r.venue,
+      Director: r.director || '',
+      'Practice Songs': (r.songs || []).join(', '),
+      Instructions: r.instructions || '',
+      Status: r.status,
+    }));
+    if (format === 'excel') {
+      exportToExcel('AESDAC_Rehearsal_Schedule', 'Rehearsals', rows);
+    } else if (format === 'csv') {
+      exportToCSV('AESDAC_Rehearsal_Schedule', rows);
+    } else {
+      exportToPDF(
+        'AESDAC_Rehearsal_Schedule',
+        'Choir Rehearsal Schedule',
+        `${rehearsals.length} rehearsal(s) listed`,
+        ['Date', 'Time', 'Title', 'Venue', 'Director', 'Songs', 'Status'],
+        rehearsals.map((r) => [
+          formatDateGH(r.date),
+          `${r.startTime || ''}${r.endTime ? `–${r.endTime}` : ''}`.trim() || '—',
+          r.title,
+          r.venue,
+          r.director || '—',
+          (r.songs || []).join(', ') || '—',
+          r.status,
+        ])
+      );
+    }
+  };
+
+  const exportRollCall = (format: 'csv' | 'excel' | 'pdf') => {
+    const ev = combinedEvents.find((e) => e.key === selectedEventKey);
+    if (!ev || members.length === 0) {
+      notify('Select a rehearsal/programme with registered members to export.', 'info');
+      return;
+    }
+    const rows = members.map((m) => {
+      const entry = draftStatuses[m.id] || { status: 'PRESENT' as AttendanceStatus, notes: '' };
+      return {
+        Date: formatDateGH(ev.date),
+        Activity: ev.title,
+        Type: ev.type,
+        'Membership ID': m.membershipId,
+        Member: m.fullName,
+        Voice: m.voiceCategory,
+        Status: entry.status,
+        Remark: entry.notes || '',
+      };
+    });
+    const safeDate = ev.date || 'roll';
+    const fileBase = `AESDAC_Roll_Call_${safeDate}`;
+    if (format === 'excel') {
+      exportToExcel(fileBase, 'Roll Call', rows);
+    } else if (format === 'csv') {
+      exportToCSV(fileBase, rows);
+    } else {
+      const rollPresent = rows.filter((r) => r.Status === 'PRESENT' || r.Status === 'LATE').length;
+      const rollPct = rows.length > 0 ? Math.round((rollPresent / rows.length) * 100) : 0;
+      exportToPDF(
+        fileBase,
+        `${ev.type} Attendance Sheet`,
+        `${ev.title} · ${formatDateGH(ev.date)} · ${rows.length} member(s) · ${rollPct}% attendance`,
+        ['ID', 'Member Name', 'Voice', 'Status', 'Remark'],
+        rows.map((r) => [r['Membership ID'], r.Member, r.Voice, r.Status, r.Remark || '—'])
+      );
+    }
+  };
+
+  const exportRequests = (format: 'csv' | 'excel' | 'pdf') => {
+    if (requests.length === 0) {
+      notify('No correction requests available to export.', 'info');
+      return;
+    }
+    const rows = requests.map((req) => ({
+      Date: formatDateGH(req.eventDate),
+      Activity: req.eventTitle || '',
+      'Membership ID': req.membershipId || '',
+      Member: req.memberName || '',
+      'Current Status': req.currentStatus || '',
+      'Requested Status': req.requestedStatus,
+      Reason: req.reason,
+      Decision: req.requestStatus,
+      Note: req.secretaryNote || '',
+    }));
+    if (format === 'excel') {
+      exportToExcel('AESDAC_Attendance_Requests', 'Requests', rows);
+    } else if (format === 'csv') {
+      exportToCSV('AESDAC_Attendance_Requests', rows);
+    } else {
+      exportToPDF(
+        'AESDAC_Attendance_Requests',
+        'Attendance Correction Requests',
+        `${requests.length} request(s)`,
+        ['Date', 'Activity', 'Member', 'Current', 'Requested', 'Reason', 'Status'],
+        requests.map((req) => [
+          formatDateGH(req.eventDate),
+          req.eventTitle || '—',
+          req.memberName || '—',
+          req.currentStatus || '—',
+          req.requestedStatus,
+          req.reason,
+          req.requestStatus,
+        ])
+      );
+    }
+  };
+
+  const headerExportLabel =
+    tab === 'rehearsals'
+      ? 'Export Schedule'
+      : tab === 'record'
+      ? 'Export Roll Call'
+      : tab === 'requests'
+      ? 'Export Requests'
+      : 'Export Attendance';
+
+  const handleHeaderExport = (format: 'csv' | 'excel' | 'pdf') => {
+    if (tab === 'rehearsals') return exportRehearsals(format);
+    if (tab === 'record') return exportRollCall(format);
+    if (tab === 'requests') return exportRequests(format);
+    return exportAttendance(format);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Rehearsals & Attendance"
         subtitle={
           isStaff
-            ? 'Schedule rehearsals, record roll calls, review correction requests, and export attendance reports.'
-            : 'View your personal attendance history recorded by the Choir Secretary and request clarifications.'
+            ? 'Schedule rehearsals, record roll calls, review correction requests, and export PDF/Excel/CSV reports.'
+            : 'View and export your personal attendance history and choir rehearsal schedule.'
         }
         actions={
           <>
             <ExportMenu
-              onExcel={() => exportToExcel('AESDAC_Attendance_Report', 'Attendance', exportRows)}
-              onCSV={() => exportToCSV('AESDAC_Attendance_Report', exportRows)}
-              onPDF={() =>
-                exportToPDF(
-                  'AESDAC_Attendance_Report',
-                  'Choir Attendance Report',
-                  `${records.length} record(s) · ${pct}% overall rate`,
-                  ['Date', 'Activity', 'ID', 'Member', 'Voice', 'Status'],
-                  records.slice(0, 150).map((r) => [
-                    formatDateGH(r.eventDate),
-                    r.eventTitle,
-                    r.membershipId,
-                    r.memberName,
-                    r.voiceCategory || '—',
-                    r.status,
-                  ])
-                )
-              }
+              label={headerExportLabel}
+              onExcel={() => handleHeaderExport('excel')}
+              onCSV={() => handleHeaderExport('csv')}
+              onPDF={() => handleHeaderExport('pdf')}
             />
             {isStaff && (
               <PrimaryButton onClick={() => setRehOpen(true)}>
@@ -349,10 +495,18 @@ export function AttendanceView() {
                 ))}
               </select>
             </div>
-            <PrimaryButton onClick={saveRollCall} disabled={savingRoll || members.length === 0}>
-              <Save className="w-3.5 h-3.5" />
-              {savingRoll ? 'Saving Roll Call...' : 'Save Attendance'}
-            </PrimaryButton>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <ExportMenu
+                label="Export Roll Call"
+                onExcel={() => exportRollCall('excel')}
+                onCSV={() => exportRollCall('csv')}
+                onPDF={() => exportRollCall('pdf')}
+              />
+              <PrimaryButton onClick={saveRollCall} disabled={savingRoll || members.length === 0}>
+                <Save className="w-3.5 h-3.5" />
+                {savingRoll ? 'Saving Roll Call...' : 'Save Attendance'}
+              </PrimaryButton>
+            </div>
           </div>
 
           {members.length === 0 ? (
@@ -472,19 +626,30 @@ export function AttendanceView() {
         rehearsals.length === 0 ? (
           <EmptyState title="No Rehearsals Scheduled" description="Schedule weekly sectionals and combined dress rehearsals." />
         ) : (
-          <div className="grid md:grid-cols-2 gap-4">
-            {rehearsals.map((r) => (
-              <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-500">
-                  <span className="font-mono">{formatDateGH(r.date)} · {r.startTime}–{r.endTime}</span>
-                  <TextStatus status={r.status} />
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs font-medium text-slate-600">{rehearsals.length} scheduled rehearsal(s)</div>
+              <ExportMenu
+                label="Export Schedule"
+                onExcel={() => exportRehearsals('excel')}
+                onCSV={() => exportRehearsals('csv')}
+                onPDF={() => exportRehearsals('pdf')}
+              />
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              {rehearsals.map((r) => (
+                <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 shadow-sm">
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span className="font-mono">{formatDateGH(r.date)} · {r.startTime}–{r.endTime}</span>
+                    <TextStatus status={r.status} />
+                  </div>
+                  <h3 className="text-lg font-serif font-semibold text-slate-900">{r.title}</h3>
+                  <div className="text-xs text-slate-600">Venue: {r.venue}{r.director ? ` · Director: ${r.director}` : ''}</div>
+                  {(r.songs || []).length > 0 && <div className="text-xs text-[#1D4ED8] font-medium">Practice songs: {(r.songs || []).join(', ')}</div>}
+                  {r.instructions && <p className="text-xs text-slate-600 pt-1">{r.instructions}</p>}
                 </div>
-                <h3 className="text-lg font-serif font-semibold text-slate-900">{r.title}</h3>
-                <div className="text-xs text-slate-600">Venue: {r.venue}{r.director ? ` · Director: ${r.director}` : ''}</div>
-                {(r.songs || []).length > 0 && <div className="text-xs text-[#122B56]">Practice songs: {(r.songs || []).join(', ')}</div>}
-                {r.instructions && <p className="text-xs text-slate-600 pt-1">{r.instructions}</p>}
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )
       ) : (
