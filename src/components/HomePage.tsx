@@ -23,6 +23,7 @@ import { db } from '../lib/firebase';
 import { useApp } from '../context/AppContext';
 import { DEFAULT_IMAGES } from '../lib/constants';
 import { Announcement, GalleryMedia, Programme } from '../types';
+import { WhatsAppWidget } from './WhatsAppWidget';
 import { formatDateGH, getYouTubeEmbedUrl } from '../lib/utils';
 import { SafeImage, PrimaryButton } from './UI';
 
@@ -646,6 +647,8 @@ export function HomePage() {
           </button>
         </div>
       )}
+
+      <WhatsAppWidget />
     </div>
   );
 }
