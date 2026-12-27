@@ -12,17 +12,39 @@ export function AuthModal() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
 
+  const getAuthErrorCode = (e: unknown): string => {
+    if (e && typeof e === 'object' && 'code' in e && typeof (e as { code?: unknown }).code === 'string') {
+      return (e as { code: string }).code;
+    }
+    return e instanceof Error ? e.message : String(e);
+  };
+
+  const getDomainHint = () => {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `This domain (${host}) is not authorized in Firebase Authentication. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains, then try again.`;
+  };
+
   const handleGoogle = async () => {
     setError('');
     setLoading(true);
     try {
       await signInGoogle();
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (msg.includes('popup-closed-by-user')) {
+      const code = getAuthErrorCode(e);
+      if (code.includes('unauthorized-domain')) {
+        setError(getDomainHint());
+      } else if (code.includes('popup-closed-by-user')) {
         setError('Sign-in popup was closed before completing login.');
+      } else if (code.includes('popup-blocked')) {
+        setError('Your browser blocked the Google sign-in popup. Please allow popups for this site and try again.');
+      } else if (code.includes('network-request-failed')) {
+        setError('Network error while contacting authentication servers. Please check your internet connection and try again.');
+      } else if (code.includes('operation-not-allowed')) {
+        setError('Google Sign-In is disabled in Firebase Console → Authentication → Sign-in method.');
+      } else if (code.includes('user-disabled')) {
+        setError('This account has been disabled in Firebase Authentication. Contact the System Administrator.');
       } else {
-        setError('Unable to complete Google sign-in. Please allow popups and try again.');
+        setError(`Unable to complete Google sign-in (${code}). Please allow popups and try again.`);
       }
     } finally {
       setLoading(false);
@@ -36,15 +58,27 @@ export function AuthModal() {
     try {
       await signInEmail(email, password);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('operation-not-allowed')) {
+      const code = getAuthErrorCode(err);
+      if (code.includes('unauthorized-domain')) {
+        setError(getDomainHint());
+      } else if (code.includes('operation-not-allowed')) {
         setError(
-          'Email/Password sign-in is not yet enabled in the Firebase Console. Please use Google Sign-In below, or enable Email/Password under Firebase Console → Authentication → Sign-in method.'
+          'Email/Password sign-in is not yet enabled in the Firebase Console. Please use Google Sign-In above, or enable Email/Password under Firebase Console → Authentication → Sign-in method.'
         );
-      } else if (msg.includes('invalid-credential') || msg.includes('wrong-password') || msg.includes('user-not-found')) {
-        setError('Incorrect email address or password. Contact the Choir Secretary if your account is not yet activated.');
+      } else if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+        setError(
+          'Incorrect email address or password. If you usually sign in with Google, use the Google button above (Google accounts do not automatically have a password unless created in Firebase Console).'
+        );
+      } else if (code.includes('invalid-email')) {
+        setError('Please enter a valid email address.');
+      } else if (code.includes('too-many-requests')) {
+        setError('Too many failed sign-in attempts. Please wait a few minutes or reset your password.');
+      } else if (code.includes('user-disabled')) {
+        setError('This account has been disabled. Contact the System Administrator.');
+      } else if (code.includes('network-request-failed')) {
+        setError('Network error while signing in. Please check your connection and try again.');
       } else {
-        setError(msg);
+        setError(err instanceof Error ? err.message : code);
       }
     } finally {
       setLoading(false);
@@ -60,11 +94,17 @@ export function AuthModal() {
       await resetPassword(email);
       setInfo('If an account exists for this email, a password reset link has been sent.');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('operation-not-allowed')) {
+      const code = getAuthErrorCode(err);
+      if (code.includes('unauthorized-domain')) {
+        setError(getDomainHint());
+      } else if (code.includes('operation-not-allowed')) {
         setError('Enable Email/Password sign-in in Firebase Console to send password recovery links.');
+      } else if (code.includes('invalid-email')) {
+        setError('Please enter a valid email address.');
+      } else if (code.includes('too-many-requests')) {
+        setError('Too many requests. Please wait a few minutes before requesting another reset link.');
       } else {
-        setError(msg);
+        setError(err instanceof Error ? err.message : code);
       }
     } finally {
       setLoading(false);

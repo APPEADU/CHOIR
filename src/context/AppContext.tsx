@@ -5,6 +5,7 @@ import {
   signInWithPopup,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendEmailVerification,
   signOut,
   updatePassword,
 } from 'firebase/auth';
@@ -40,6 +41,7 @@ interface Toast {
 interface AppContextValue {
   authReady: boolean;
   firebaseUser: User | null;
+  emailVerified: boolean;
   userAccount: UserAccount | null;
   linkedMember: ChoirMember | null;
   settings: SystemSettings;
@@ -51,6 +53,8 @@ interface AppContextValue {
   signInEmail: (email: string, password: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
+  sendVerificationEmail: () => Promise<void>;
+  reloadAndRefreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   notify: (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -62,6 +66,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [emailVerified, setEmailVerified] = useState(false);
   const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
   const [linkedMember, setLinkedMember] = useState<ChoirMember | null>(null);
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
@@ -162,6 +167,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
       setFirebaseUser(u);
+      setEmailVerified(Boolean(u?.emailVerified));
       if (u) {
         await loadUserAndMember(u);
       } else {
@@ -200,10 +206,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify('Your account password has been updated.', 'success');
   };
 
+  const sendVerificationEmail = async () => {
+    if (!auth.currentUser) throw new Error('Not signed in.');
+    await sendEmailVerification(auth.currentUser);
+    notify('Verification link sent. Open your email, click the link, then click "I have verified".', 'info');
+  };
+
+  const reloadAndRefreshAuth = async () => {
+    if (!auth.currentUser) return;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    setEmailVerified(Boolean(auth.currentUser.emailVerified));
+    await loadUserAndMember(auth.currentUser);
+    if (auth.currentUser.emailVerified) {
+      notify('Email verified. Your permissions have been refreshed.', 'success');
+    } else {
+      notify('Email is not verified yet. Please check your inbox (including spam folder).', 'info');
+    }
+  };
+
   const logout = async () => {
     await signOut(auth);
     setUserAccount(null);
     setLinkedMember(null);
+    setEmailVerified(false);
     setRoute('home');
     notify('You have been signed out safely.', 'info');
   };
@@ -219,6 +245,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         authReady,
         firebaseUser,
+        emailVerified,
         userAccount,
         linkedMember,
         settings,
@@ -230,6 +257,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         signInEmail,
         resetPassword,
         changePassword,
+        sendVerificationEmail,
+        reloadAndRefreshAuth,
         logout,
         refreshProfile,
         notify,

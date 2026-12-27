@@ -27,8 +27,9 @@ import {
 import { useApp } from '../context/AppContext';
 import { AppRoute, UserRole } from '../types';
 import { DEFAULT_IMAGES, ROLE_GROUPS } from '../lib/constants';
+import { BOOTSTRAPPED_ADMIN_EMAIL } from '../lib/firebase';
 import { canAccess } from '../lib/utils';
-import { Modal, PrimaryButton, SafeImage, inputClass, labelClass } from './UI';
+import { Modal, PrimaryButton, SecondaryButton, SafeImage, inputClass, labelClass } from './UI';
 
 interface NavItem {
   id: AppRoute;
@@ -60,12 +61,30 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
-  const { userAccount, settings, route, setRoute, logout, changePassword, notify } = useApp();
+  const {
+    firebaseUser,
+    emailVerified,
+    userAccount,
+    settings,
+    route,
+    setRoute,
+    logout,
+    changePassword,
+    sendVerificationEmail,
+    reloadAndRefreshAuth,
+    notify,
+  } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pwOpen, setPwOpen] = useState(false);
   const [newPw, setNewPw] = useState('');
   const [confirmPw, setConfirmPw] = useState('');
   const [pwSaving, setPwSaving] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+
+  const needsAdminEmailVerification =
+    Boolean(firebaseUser?.email) &&
+    firebaseUser!.email!.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
+    !emailVerified;
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.roles || canAccess(userAccount?.role, item.roles)
@@ -238,6 +257,46 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
+          {needsAdminEmailVerification && (
+            <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="text-xs text-amber-950 leading-relaxed">
+                <strong className="font-semibold">Administrator email verification required.</strong>{' '}
+                Your account ({firebaseUser?.email}) is signed in, but your email is not yet verified. Verify your email (or sign in with Google) to unlock System Administrator permissions.
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <SecondaryButton
+                  disabled={verifyBusy}
+                  onClick={async () => {
+                    setVerifyBusy(true);
+                    try {
+                      await sendVerificationEmail();
+                    } catch (err: unknown) {
+                      notify(err instanceof Error ? err.message : 'Unable to send verification email.', 'error');
+                    } finally {
+                      setVerifyBusy(false);
+                    }
+                  }}
+                >
+                  Send Link
+                </SecondaryButton>
+                <PrimaryButton
+                  disabled={verifyBusy}
+                  onClick={async () => {
+                    setVerifyBusy(true);
+                    try {
+                      await reloadAndRefreshAuth();
+                    } catch (err: unknown) {
+                      notify(err instanceof Error ? err.message : 'Unable to refresh verification status.', 'error');
+                    } finally {
+                      setVerifyBusy(false);
+                    }
+                  }}
+                >
+                  I Have Verified
+                </PrimaryButton>
+              </div>
+            </div>
+          )}
           {children}
         </main>
       </div>
