@@ -36,29 +36,30 @@ interface NavItem {
   id: AppRoute;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconColor: string;
   roles?: UserRole[]; // undefined means all authenticated users
   group: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Overview' },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone, group: 'Overview' },
-  { id: 'members', label: 'Members', icon: Users, group: 'People & Governance', roles: [...ROLE_GROUPS.memberManagers, ...ROLE_GROUPS.financeStaff, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.robeStaff, ...ROLE_GROUPS.welfareStaff] },
-  { id: 'leadership', label: 'Leadership', icon: Award, group: 'People & Governance' },
-  { id: 'programmes', label: 'Programmes', icon: CalendarDays, group: 'Worship & Operations' },
-  { id: 'attendance', label: 'Rehearsals & Attendance', icon: ClipboardCheck, group: 'Worship & Operations' },
-  { id: 'music', label: 'Music Library', icon: Music, group: 'Worship & Operations' },
-  { id: 'robes', label: 'Choir Robes', icon: Shirt, group: 'Worship & Operations' },
-  { id: 'payments', label: 'Mobile Money Payments', icon: Smartphone, group: 'Finance & Care' },
-  { id: 'finance', label: 'Finance & Ledgers', icon: Wallet, group: 'Finance & Care', roles: ROLE_GROUPS.financeStaff },
-  { id: 'welfare', label: 'Welfare Care', icon: HeartHandshake, group: 'Finance & Care', roles: ROLE_GROUPS.welfareStaff },
-  { id: 'meetings', label: 'Meetings & Minutes', icon: FileText, group: 'Administration' },
-  { id: 'disciplinary', label: 'Disciplinary Cases', icon: ShieldAlert, group: 'Administration', roles: ROLE_GROUPS.disciplinaryStaff },
-  { id: 'gallery-members', label: 'Members Gallery', icon: Camera, group: 'Galleries & Heritage' },
-  { id: 'gallery-events', label: 'Events Gallery', icon: Images, group: 'Galleries & Heritage' },
-  { id: 'gallery-archives', label: 'History & Archives', icon: Archive, group: 'Galleries & Heritage' },
-  { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, group: 'System', roles: [...ROLE_GROUPS.executive, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.financeStaff] },
-  { id: 'settings', label: 'System & Branding', icon: Settings, group: 'System', roles: ['System Administrator'] },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-sky-300', group: 'Overview' },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone, iconColor: 'text-amber-300', group: 'Overview' },
+  { id: 'members', label: 'Members', icon: Users, iconColor: 'text-blue-300', group: 'People & Governance', roles: [...ROLE_GROUPS.memberManagers, ...ROLE_GROUPS.financeStaff, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.robeStaff, ...ROLE_GROUPS.welfareStaff] },
+  { id: 'leadership', label: 'Leadership', icon: Award, iconColor: 'text-yellow-300', group: 'People & Governance' },
+  { id: 'programmes', label: 'Programmes', icon: CalendarDays, iconColor: 'text-violet-300', group: 'Worship & Operations' },
+  { id: 'attendance', label: 'Rehearsals & Attendance', icon: ClipboardCheck, iconColor: 'text-teal-300', group: 'Worship & Operations' },
+  { id: 'music', label: 'Music Library', icon: Music, iconColor: 'text-pink-300', group: 'Worship & Operations' },
+  { id: 'robes', label: 'Choir Robes', icon: Shirt, iconColor: 'text-cyan-300', group: 'Worship & Operations' },
+  { id: 'payments', label: 'Mobile Money Payments', icon: Smartphone, iconColor: 'text-amber-300', group: 'Finance & Care' },
+  { id: 'finance', label: 'Finance & Ledgers', icon: Wallet, iconColor: 'text-emerald-300', group: 'Finance & Care', roles: ROLE_GROUPS.financeStaff },
+  { id: 'welfare', label: 'Welfare Care', icon: HeartHandshake, iconColor: 'text-rose-300', group: 'Finance & Care', roles: ROLE_GROUPS.welfareStaff },
+  { id: 'meetings', label: 'Meetings & Minutes', icon: FileText, iconColor: 'text-indigo-300', group: 'Administration' },
+  { id: 'disciplinary', label: 'Disciplinary Cases', icon: ShieldAlert, iconColor: 'text-red-300', group: 'Administration', roles: ROLE_GROUPS.disciplinaryStaff },
+  { id: 'gallery-members', label: 'Members Gallery', icon: Camera, iconColor: 'text-fuchsia-300', group: 'Galleries & Heritage' },
+  { id: 'gallery-events', label: 'Events Gallery', icon: Images, iconColor: 'text-orange-300', group: 'Galleries & Heritage' },
+  { id: 'gallery-archives', label: 'History & Archives', icon: Archive, iconColor: 'text-[#F3D78B]', group: 'Galleries & Heritage' },
+  { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-emerald-300', group: 'System', roles: [...ROLE_GROUPS.executive, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.financeStaff] },
+  { id: 'settings', label: 'System & Branding', icon: Settings, iconColor: 'text-sky-300', group: 'System', roles: ['System Administrator'] },
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -154,7 +155,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {groups.map((grp) => (
           <div key={grp}>
-            <div className="px-3 text-[11px] font-medium text-slate-400 mb-1.5">{grp}</div>
+            <div className="px-3 text-[11px] font-semibold text-[#F3D78B]/80 tracking-wide mb-1.5">{grp}</div>
             <div className="space-y-0.5">
               {visibleItems
                 .filter((i) => i.group === grp)
@@ -170,11 +171,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                       }}
                       className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-all cursor-pointer ${
                         active
-                          ? 'bg-gradient-to-r from-[#244E96] to-[#1A3A70] text-white shadow-sm ring-1 ring-[#EBDCB8]/25'
-                          : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                          ? 'bg-gradient-to-r from-[#2563EB]/90 via-[#1D4ED8] to-[#1A3A70] text-white shadow-sm ring-1 ring-[#FDE68A]/35'
+                          : 'text-slate-200 hover:bg-white/10 hover:text-white'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#EBDCB8]' : 'text-slate-400'}`} />
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#FDE68A]' : item.iconColor}`} />
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -240,8 +241,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Menu className="w-4 h-4" />
             </button>
             <div className="text-xs text-slate-500 truncate">
-              Portal <span className="mx-1.5 text-slate-300">/</span>
-              <span className="font-medium text-slate-900">{currentLabel}</span>
+              Portal <span className="mx-1.5 text-blue-300">/</span>
+              <span className="font-semibold text-[#12326B]">{currentLabel}</span>
             </div>
           </div>
 
@@ -290,7 +291,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
+        <main className="portal-main flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
           {isActualAdmin && previewRole && (
             <div className="mb-6 rounded-xl border border-[#B4842E]/40 bg-[#FBF6EB] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-[#5E4312]">
