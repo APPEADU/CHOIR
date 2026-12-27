@@ -1,0 +1,491 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated user account linked to a role and optional membership ID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": [
+            "System Administrator",
+            "Choir Leader",
+            "Choir Secretary",
+            "Choir Treasurer",
+            "Choir Chaplain",
+            "Choir Librarian",
+            "Organist",
+            "Choir Director",
+            "Music Director",
+            "Elder in Charge",
+            "Robe Overseer",
+            "Disciplinary Committee Member",
+            "General Member"
+          ]
+        },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "suspended", "pending"] },
+        "photoUrl": { "type": "string", "maxLength": 300000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status"]
+    },
+    "Member": {
+      "title": "Choir Member",
+      "description": "Private full membership record for AESDAC Choir.",
+      "type": "object",
+      "properties": {
+        "membershipId": { "type": "string", "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 300000 },
+        "gender": { "type": "string", "enum": ["Male", "Female"] },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 240 },
+        "emergencyContactName": { "type": "string", "maxLength": 120 },
+        "emergencyContactPhone": { "type": "string", "maxLength": 30 },
+        "nextOfKin": { "type": "string", "maxLength": 120 },
+        "dateJoined": { "type": "string", "maxLength": 20 },
+        "voiceCategory": { "type": "string", "enum": ["Soprano", "Alto", "Tenor", "Bass"] },
+        "musicalExperience": { "type": "string", "maxLength": 500 },
+        "specialSkills": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["Active", "Inactive", "Suspended", "Resigned"] },
+        "consentGallery": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["membershipId", "fullName", "gender", "voiceCategory", "status"]
+    },
+    "MemberDirectoryEntry": {
+      "title": "Member Directory Entry",
+      "description": "Non-PII public/member gallery projection synchronized from Member records.",
+      "type": "object",
+      "properties": {
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "voiceCategory": { "type": "string", "enum": ["Soprano", "Alto", "Tenor", "Bass"] },
+        "photoUrl": { "type": "string", "maxLength": 300000 },
+        "status": { "type": "string", "enum": ["Active", "Inactive", "Suspended", "Resigned"] },
+        "consentGallery": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["membershipId", "fullName", "voiceCategory", "status", "consentGallery"]
+    },
+    "LeadershipAppointment": {
+      "title": "Leadership Appointment",
+      "description": "Current and historical choir executive appointments.",
+      "type": "object",
+      "properties": {
+        "position": { "type": "string", "maxLength": 100 },
+        "officerName": { "type": "string", "maxLength": 120 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 300000 },
+        "appointmentDate": { "type": "string", "maxLength": 20 },
+        "termStart": { "type": "string", "maxLength": 20 },
+        "termEnd": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["Current", "Historical", "Transitioned"] },
+        "responsibilities": { "type": "string", "maxLength": 800 },
+        "committee": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["position", "officerName", "status", "termStart"]
+    },
+    "Programme": {
+      "title": "Programme / Event",
+      "description": "Choir programmes, church services, concerts, and outreach events.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 12 },
+        "endTime": { "type": "string", "maxLength": 12 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "dressCode": { "type": "string", "maxLength": 120 },
+        "organisingCommittee": { "type": "string", "maxLength": 200 },
+        "budget": { "type": "number" },
+        "status": { "type": "string", "enum": ["Upcoming", "Ongoing", "Completed", "Cancelled"] },
+        "assignedSongs": { "type": "array" },
+        "confirmedMemberIds": { "type": "array" },
+        "isPublic": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "category", "date", "venue", "status"]
+    },
+    "Rehearsal": {
+      "title": "Rehearsal",
+      "description": "Scheduled choir rehearsal session.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 12 },
+        "endTime": { "type": "string", "maxLength": 12 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "director": { "type": "string", "maxLength": 120 },
+        "songs": { "type": "array" },
+        "instructions": { "type": "string", "maxLength": 1000 },
+        "feedback": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Cancelled"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "date", "venue", "status"]
+    },
+    "AttendanceRecord": {
+      "title": "Attendance Record",
+      "description": "Individual member attendance status for a rehearsal, programme, or meeting.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128 },
+        "eventTitle": { "type": "string", "maxLength": 160 },
+        "eventType": { "type": "string", "enum": ["Rehearsal", "Programme", "Meeting", "Church Service"] },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "memberDocId": { "type": "string", "maxLength": 128 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "voiceCategory": { "type": "string", "enum": ["Soprano", "Alto", "Tenor", "Bass"] },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "LATE", "EXCUSED"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["eventId", "eventTitle", "eventDate", "membershipId", "memberName", "status"]
+    },
+    "AttendanceRequest": {
+      "title": "Attendance Correction Request",
+      "description": "Member request for clarification or correction of an attendance record.",
+      "type": "object",
+      "properties": {
+        "attendanceId": { "type": "string", "maxLength": 128 },
+        "eventTitle": { "type": "string", "maxLength": 160 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "currentStatus": { "type": "string", "enum": ["PRESENT", "ABSENT", "LATE", "EXCUSED"] },
+        "requestedStatus": { "type": "string", "enum": ["PRESENT", "ABSENT", "LATE", "EXCUSED"] },
+        "reason": { "type": "string", "maxLength": 600 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "requestStatus": { "type": "string", "enum": ["Pending", "Approved", "Declined"] },
+        "secretaryNote": { "type": "string", "maxLength": 400 }
+      },
+      "required": ["attendanceId", "requestedStatus", "reason", "authUid", "requestStatus"]
+    },
+    "FinancialTransaction": {
+      "title": "Financial Transaction",
+      "description": "Approved choir income or expenditure ledger entry.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 400 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "party": { "type": "string", "maxLength": 120 },
+        "reference": { "type": "string", "maxLength": 100 },
+        "recordedBy": { "type": "string", "maxLength": 120 },
+        "approvalStatus": { "type": "string", "enum": ["Approved", "Pending", "Rejected"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["type", "date", "category", "amount", "description", "approvalStatus"]
+    },
+    "MemberDue": {
+      "title": "Member Due",
+      "description": "Assessed dues or contribution obligation for a member.",
+      "type": "object",
+      "properties": {
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "period": { "type": "string", "maxLength": 40 },
+        "amountDue": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["Unpaid", "Partial", "Paid"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["membershipId", "title", "amountDue", "amountPaid", "status"]
+    },
+    "PaymentSubmission": {
+      "title": "Mobile Money Payment Submission",
+      "description": "Member-submitted Mobile Money payment pending Treasurer verification.",
+      "type": "object",
+      "properties": {
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "purpose": { "type": "string", "maxLength": 120 },
+        "customPurpose": { "type": "string", "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 500 },
+        "amount": { "type": "number" },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "paymentMethod": { "type": "string", "maxLength": 60 },
+        "transactionRef": { "type": "string", "maxLength": 100 },
+        "evidenceUrl": { "type": "string", "maxLength": 300000 },
+        "status": { "type": "string", "enum": ["Pending Verification", "Approved", "Rejected"] },
+        "remarks": { "type": "string", "maxLength": 400 },
+        "verifiedBy": { "type": "string", "maxLength": 120 },
+        "receiptNumber": { "type": "string", "maxLength": 60 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["membershipId", "memberName", "purpose", "amount", "transactionRef", "status"]
+    },
+    "Receipt": {
+      "title": "Digital Payment Receipt",
+      "description": "Official receipt generated when Treasurer approves a payment.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string", "maxLength": 60 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "memberName": { "type": "string", "maxLength": 120 },
+        "authUid": { "type": "string", "maxLength": 128 },
+        "purpose": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "transactionRef": { "type": "string", "maxLength": 100 },
+        "issuedDate": { "type": "string", "maxLength": 20 },
+        "issuedBy": { "type": "string", "maxLength": 120 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["receiptNumber", "paymentId", "membershipId", "amount", "issuedDate"]
+    },
+    "MusicResource": {
+      "title": "Music Resource",
+      "description": "Digital music library item with lyrics, scores, audio, and video references.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "composer": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 60 },
+        "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "voiceArrangements": { "type": "string", "maxLength": 120 },
+        "lyrics": { "type": "string", "maxLength": 8000 },
+        "scoreUrl": { "type": "string", "maxLength": 500 },
+        "audioUrl": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "approved": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "composer", "category", "approved"]
+    },
+    "DisciplinaryCase": {
+      "title": "Disciplinary Case",
+      "description": "Confidential record accessible only to authorized committee members and authorities.",
+      "type": "object",
+      "properties": {
+        "caseNumber": { "type": "string", "maxLength": 40 },
+        "subjectName": { "type": "string", "maxLength": 120 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "incidentDate": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "panel": { "type": "string", "maxLength": 300 },
+        "hearingDate": { "type": "string", "maxLength": 20 },
+        "findings": { "type": "string", "maxLength": 1500 },
+        "outcome": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Open", "Under Investigation", "Hearing Scheduled", "Resolved", "Appealed", "Closed"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["caseNumber", "subjectName", "status", "incidentDate"]
+    },
+    "Robe": {
+      "title": "Choir Robe",
+      "description": "Inventory item for choir robe distribution, returns, and maintenance.",
+      "type": "object",
+      "properties": {
+        "robeId": { "type": "string", "maxLength": 40 },
+        "type": { "type": "string", "maxLength": 80 },
+        "size": { "type": "string", "enum": ["XS", "S", "M", "L", "XL", "XXL"] },
+        "colour": { "type": "string", "maxLength": 60 },
+        "condition": { "type": "string", "enum": ["Excellent", "Good", "Needs Repair", "Damaged", "Missing"] },
+        "status": { "type": "string", "enum": ["Available", "Issued", "Maintenance", "Missing"] },
+        "issuedToName": { "type": "string", "maxLength": 120 },
+        "issuedToId": { "type": "string", "maxLength": 40 },
+        "dateIssued": { "type": "string", "maxLength": 20 },
+        "dueReturnDate": { "type": "string", "maxLength": 20 },
+        "maintenanceNote": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["robeId", "type", "size", "condition", "status"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "Executive, general, music, disciplinary, or special choir meeting with minutes.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 12 },
+        "venue": { "type": "string", "maxLength": 160 },
+        "agenda": { "type": "string", "maxLength": 2000 },
+        "minutes": { "type": "string", "maxLength": 6000 },
+        "resolutions": { "type": "string", "maxLength": 2000 },
+        "actionItems": { "type": "string", "maxLength": 2000 },
+        "confidential": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Scheduled", "Completed", "Cancelled"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "category", "date", "status"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Targeted choir announcement or emergency notice.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "body": { "type": "string", "maxLength": 2500 },
+        "audience": { "type": "string", "maxLength": 80 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "isPinned": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "category", "body", "audience", "date"]
+    },
+    "WelfareRecord": {
+      "title": "Welfare Record",
+      "description": "Member care, birthdays, visitation, bereavement, and celebrations.",
+      "type": "object",
+      "properties": {
+        "memberName": { "type": "string", "maxLength": 120 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "amountSupport": { "type": "number" },
+        "status": { "type": "string", "enum": ["Planned", "Active", "Completed"] },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["memberName", "category", "date", "status"]
+    },
+    "GalleryAlbum": {
+      "title": "Gallery Album",
+      "description": "Performance and events album.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 20 },
+        "venue": { "type": "string", "maxLength": 140 },
+        "coverUrl": { "type": "string", "maxLength": 300000 },
+        "description": { "type": "string", "maxLength": 600 },
+        "isApproved": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["title", "category", "date", "isApproved"]
+    },
+    "GalleryMedia": {
+      "title": "Gallery Photo or Video",
+      "description": "Approved photo or video item in Performances & Events gallery.",
+      "type": "object",
+      "properties": {
+        "albumId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["photo", "video"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "caption": { "type": "string", "maxLength": 400 },
+        "url": { "type": "string", "maxLength": 300000 },
+        "date": { "type": "string", "maxLength": 20 },
+        "venue": { "type": "string", "maxLength": 140 },
+        "featuredOnHome": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["type", "title", "url", "date"]
+    },
+    "ArchiveItem": {
+      "title": "Archive Item",
+      "description": "Historical choir photo, milestone, document, or past leader record.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "string", "maxLength": 10 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "imageUrl": { "type": "string", "maxLength": 300000 },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["year", "title", "category"]
+    },
+    "AuditLog": {
+      "title": "Audit Log Entry",
+      "description": "Immutable trail of significant administrative, attendance, and financial changes.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 120 },
+        "module": { "type": "string", "maxLength": 60 },
+        "details": { "type": "string", "maxLength": 800 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["action", "module", "actorUid", "actorName", "timestamp"]
+    },
+    "SystemSettings": {
+      "title": "System Settings & Branding",
+      "description": "Global choir branding, Mobile Money configuration, and contact details.",
+      "type": "object",
+      "properties": {
+        "choirName": { "type": "string", "maxLength": 100 },
+        "churchName": { "type": "string", "maxLength": 160 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "welcomeTitle": { "type": "string", "maxLength": 160 },
+        "welcomeMessage": { "type": "string", "maxLength": 1500 },
+        "logoUrl": { "type": "string", "maxLength": 300000 },
+        "bannerUrl": { "type": "string", "maxLength": 300000 },
+        "bannerPos": { "type": "string", "maxLength": 30 },
+        "bannerZoom": { "type": "number" },
+        "groupPhotoUrl": { "type": "string", "maxLength": 300000 },
+        "groupPhotoPos": { "type": "string", "maxLength": 30 },
+        "groupPhotoZoom": { "type": "number" },
+        "momoNetwork": { "type": "string", "maxLength": 60 },
+        "momoNumber": { "type": "string", "maxLength": 30 },
+        "momoAccountName": { "type": "string", "maxLength": 140 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "contactEmail": { "type": "string", "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 200 },
+        "rehearsalSchedule": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["choirName", "momoNumber", "momoAccountName"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User accounts and RBAC roles." },
+    "/members/{memberId}": { "schema": { "$ref": "#/entities/Member" }, "description": "Private full choir membership records." },
+    "/memberDirectory/{memberId}": { "schema": { "$ref": "#/entities/MemberDirectoryEntry" }, "description": "Non-PII directory projection for photo gallery." },
+    "/leadershipAppointments/{id}": { "schema": { "$ref": "#/entities/LeadershipAppointment" }, "description": "Current and historical choir leadership." },
+    "/programmes/{id}": { "schema": { "$ref": "#/entities/Programme" }, "description": "Upcoming and past choir programmes." },
+    "/rehearsals/{id}": { "schema": { "$ref": "#/entities/Rehearsal" }, "description": "Choir rehearsal schedules." },
+    "/attendance/{id}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Per-member attendance records." },
+    "/attendanceRequests/{id}": { "schema": { "$ref": "#/entities/AttendanceRequest" }, "description": "Member correction requests for attendance." },
+    "/income/{id}": { "schema": { "$ref": "#/entities/FinancialTransaction" }, "description": "Income ledger." },
+    "/expenses/{id}": { "schema": { "$ref": "#/entities/FinancialTransaction" }, "description": "Expenditure ledger." },
+    "/dues/{id}": { "schema": { "$ref": "#/entities/MemberDue" }, "description": "Member dues ledger." },
+    "/payments/{id}": { "schema": { "$ref": "#/entities/PaymentSubmission" }, "description": "Mobile Money payment submissions." },
+    "/paymentCategories/{id}": { "schema": { "type": "object" }, "description": "Configurable payment purposes." },
+    "/receipts/{id}": { "schema": { "$ref": "#/entities/Receipt" }, "description": "Official digital payment receipts." },
+    "/musicResources/{id}": { "schema": { "$ref": "#/entities/MusicResource" }, "description": "Digital music library." },
+    "/disciplinaryCases/{id}": { "schema": { "$ref": "#/entities/DisciplinaryCase" }, "description": "Confidential disciplinary cases." },
+    "/robes/{id}": { "schema": { "$ref": "#/entities/Robe" }, "description": "Choir robe inventory and assignments." },
+    "/meetings/{id}": { "schema": { "$ref": "#/entities/Meeting" }, "description": "Meetings and minutes." },
+    "/announcements/{id}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Announcements and notifications." },
+    "/welfare/{id}": { "schema": { "$ref": "#/entities/WelfareRecord" }, "description": "Welfare care and celebrations." },
+    "/galleryAlbums/{id}": { "schema": { "$ref": "#/entities/GalleryAlbum" }, "description": "Performance and events albums." },
+    "/galleryPhotos/{id}": { "schema": { "$ref": "#/entities/GalleryMedia" }, "description": "Gallery photographs." },
+    "/galleryVideos/{id}": { "schema": { "$ref": "#/entities/GalleryMedia" }, "description": "Gallery videos." },
+    "/archives/{id}": { "schema": { "$ref": "#/entities/ArchiveItem" }, "description": "Historical choir archives." },
+    "/auditLogs/{id}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable audit trail." },
+    "/systemSettings/{settingId}": { "schema": { "$ref": "#/entities/SystemSettings" }, "description": "Global choir branding, MoMo config, and contact settings." }
+  }
+}

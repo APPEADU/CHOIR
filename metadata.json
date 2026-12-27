@@ -1,0 +1,6 @@
+{
+  "name": "AESDAC CHOIR",
+  "description": "Comprehensive Choir Management System for Ashongman Estate Seventh-day Adventist Church Choir in Ghana.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

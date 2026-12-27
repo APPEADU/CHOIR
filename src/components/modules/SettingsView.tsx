@@ -1,0 +1,366 @@
+import React, { useEffect, useState } from 'react';
+import { collection, doc, getDocs, limit, query, setDoc, updateDoc } from 'firebase/firestore';
+import { Upload, RotateCcw, Save, Database, Trash2 } from 'lucide-react';
+import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { useApp } from '../../context/AppContext';
+import { ALL_ROLES, DEFAULT_IMAGES, DEFAULT_SETTINGS, ROLE_RESPONSIBILITIES } from '../../lib/constants';
+import { AuditLog, SystemSettings, UserAccount, UserRole } from '../../types';
+import { compressImageFile, logAudit } from '../../lib/utils';
+import { removeDemoData, seedDemoData } from '../../lib/demoData';
+import { PageHeader, PrimaryButton, SafeImage, SecondaryButton, inputClass, labelClass } from '../UI';
+
+function parsePos(pos?: string): { x: number; y: number } {
+  if (!pos) return { x: 50, y: 50 };
+  const m = pos.match(/(\d+)%\s+(\d+)%/);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 50, y: 50 };
+}
+
+export function SettingsView() {
+  const { settings, updateSettingsState, userAccount, notify } = useApp();
+  const [tab, setTab] = useState<'branding' | 'momo' | 'users' | 'audit'>('branding');
+  const [draft, setDraft] = useState<SystemSettings>(settings);
+  const [saving, setSaving] = useState(false);
+
+  const [users, setUsers] = useState<UserAccount[]>([]);
+  const [audits, setAudits] = useState<AuditLog[]>([]);
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    setDraft(settings);
+  }, [settings]);
+
+  const loadAdminData = async () => {
+    try {
+      const [uSnap, aSnap] = await Promise.all([
+        getDocs(query(collection(db, 'users'), limit(200))),
+        getDocs(query(collection(db, 'auditLogs'), limit(150))),
+      ]);
+      setUsers(uSnap.docs.map((d) => d.data() as UserAccount));
+      setAudits(
+        aSnap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLog, 'id'>) }))
+          .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+      );
+    } catch {
+      // handled gracefully
+    }
+  };
+
+  useEffect(() => {
+    if (tab === 'users' || tab === 'audit') loadAdminData();
+  }, [tab]);
+
+  const handleImageUpload = async (field: 'logoUrl' | 'bannerUrl' | 'groupPhotoUrl', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const maxDim = field === 'logoUrl' ? 400 : 1200;
+      const dataUrl = await compressImageFile(file, maxDim, 0.78);
+      setDraft((prev) => ({ ...prev, [field]: dataUrl }));
+      notify('Image loaded into preview. Click Save Settings to publish globally.', 'info');
+    } catch {
+      notify('Unable to read image file.', 'error');
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await setDoc(doc(db, 'systemSettings', 'branding'), draft);
+      updateSettingsState(draft);
+      await logAudit('System Settings', 'Updated Settings & Branding', `Updated ${draft.choirName} branding/payment config`, userAccount?.displayName);
+      notify('Branding and system settings saved globally.', 'success');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'systemSettings/branding');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateUserRole = async (uid: string, role: UserRole) => {
+    try {
+      await updateDoc(doc(db, 'users', uid), { role, updatedAt: new Date().toISOString() });
+      await logAudit('Administration', 'Updated User Role', `UID ${uid} -> ${role}`, userAccount?.displayName);
+      notify(`Role updated to ${role}.`, 'success');
+      await loadAdminData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const updateUserStatus = async (uid: string, status: UserAccount['status']) => {
+    try {
+      await updateDoc(doc(db, 'users', uid), { status, updatedAt: new Date().toISOString() });
+      await logAudit('Administration', 'Updated Account Status', `UID ${uid} -> ${status}`, userAccount?.displayName);
+      notify(`Account ${status}.`, 'info');
+      await loadAdminData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const bannerPos = parsePos(draft.bannerPos);
+  const groupPos = parsePos(draft.groupPhotoPos);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="System Administration & Branding"
+        subtitle="Manage choir logo, homepage banner & group photograph crop/position, Mobile Money config, roles, and audit logs."
+        actions={
+          <div className="flex items-center gap-2">
+            <SecondaryButton
+              disabled={seeding}
+              onClick={async () => {
+                setSeeding(true);
+                try {
+                  const n = await seedDemoData(userAccount?.displayName || 'Admin');
+                  notify(`Seeded ${n} demo records.`, 'success');
+                } finally {
+                  setSeeding(false);
+                }
+              }}
+            >
+              <Database className="w-3.5 h-3.5" /> Seed Demo Data
+            </SecondaryButton>
+            <SecondaryButton
+              disabled={seeding}
+              onClick={async () => {
+                setSeeding(true);
+                try {
+                  const n = await removeDemoData();
+                  notify(`Removed ${n} demo records.`, 'info');
+                } finally {
+                  setSeeding(false);
+                }
+              }}
+            >
+              <Trash2 className="w-3.5 h-3.5 text-red-600" /> Purge Demo Data
+            </SecondaryButton>
+          </div>
+        }
+      />
+
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+        {[
+          { id: 'branding', label: 'Branding & Photos' },
+          { id: 'momo', label: 'Mobile Money & Contact' },
+          { id: 'users', label: 'Accounts & Roles' },
+          { id: 'audit', label: 'Audit Trail' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id as typeof tab)}
+            className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+              tab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'branding' && (
+        <form onSubmit={handleSaveSettings} className="space-y-6">
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+            <h3 className="text-base font-semibold text-slate-900">Choir Logo</h3>
+            <div className="flex flex-wrap items-center gap-5">
+              <div className="w-24 h-24 rounded-full border border-slate-200 overflow-hidden bg-white p-1.5">
+                <SafeImage src={draft.logoUrl} alt="Logo preview" className="w-full h-full object-contain rounded-full" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                  <Upload className="w-3.5 h-3.5" /> Replace Logo
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload('logoUrl', e)} />
+                </label>
+                <SecondaryButton onClick={() => setDraft({ ...draft, logoUrl: DEFAULT_IMAGES.logo })}>
+                  <RotateCcw className="w-3.5 h-3.5" /> Restore Default
+                </SecondaryButton>
+                <SecondaryButton onClick={() => setDraft({ ...draft, logoUrl: '' })}>Remove</SecondaryButton>
+              </div>
+            </div>
+          </div>
+
+          {/* Homepage Banner Crop / Reposition / Zoom */}
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-slate-900">Homepage Sanctuary Banner</h3>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                  <Upload className="w-3.5 h-3.5" /> Upload / Replace
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload('bannerUrl', e)} />
+                </label>
+                <SecondaryButton onClick={() => setDraft({ ...draft, bannerUrl: DEFAULT_IMAGES.banner, bannerPos: '50% 45%', bannerZoom: 1 })}>Reset</SecondaryButton>
+              </div>
+            </div>
+            <div className="h-56 rounded-lg overflow-hidden border border-slate-200 bg-slate-900">
+              <SafeImage src={draft.bannerUrl} alt="Banner preview" objectPosition={draft.bannerPos} zoom={draft.bannerZoom} className="w-full h-full object-cover" />
+            </div>
+            <div className="grid sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-600 mb-1">Horizontal Focus ({bannerPos.x}%)</label>
+                <input type="range" min="0" max="100" value={bannerPos.x} onChange={(e) => setDraft({ ...draft, bannerPos: `${e.target.value}% ${bannerPos.y}%` })} className="w-full" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Vertical Focus ({bannerPos.y}%)</label>
+                <input type="range" min="0" max="100" value={bannerPos.y} onChange={(e) => setDraft({ ...draft, bannerPos: `${bannerPos.x}% ${e.target.value}%` })} className="w-full" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Zoom ({Number(draft.bannerZoom || 1).toFixed(2)}×)</label>
+                <input type="range" min="1" max="1.8" step="0.05" value={draft.bannerZoom || 1} onChange={(e) => setDraft({ ...draft, bannerZoom: Number(e.target.value) })} className="w-full" />
+              </div>
+            </div>
+          </div>
+
+          {/* Group Photograph Crop / Reposition / Zoom */}
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-slate-900">Official Choir Group Photograph</h3>
+              <div className="flex items-center gap-2">
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                  <Upload className="w-3.5 h-3.5" /> Upload / Replace
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload('groupPhotoUrl', e)} />
+                </label>
+                <SecondaryButton onClick={() => setDraft({ ...draft, groupPhotoUrl: DEFAULT_IMAGES.groupPhoto, groupPhotoPos: '50% 35%', groupPhotoZoom: 1 })}>Reset</SecondaryButton>
+              </div>
+            </div>
+            <div className="h-56 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+              <SafeImage src={draft.groupPhotoUrl} alt="Group photo preview" objectPosition={draft.groupPhotoPos} zoom={draft.groupPhotoZoom} className="w-full h-full object-cover" />
+            </div>
+            <div className="grid sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <label className="block text-slate-600 mb-1">Horizontal Focus ({groupPos.x}%)</label>
+                <input type="range" min="0" max="100" value={groupPos.x} onChange={(e) => setDraft({ ...draft, groupPhotoPos: `${e.target.value}% ${groupPos.y}%` })} className="w-full" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Vertical Focus ({groupPos.y}%)</label>
+                <input type="range" min="0" max="100" value={groupPos.y} onChange={(e) => setDraft({ ...draft, groupPhotoPos: `${groupPos.x}% ${e.target.value}%` })} className="w-full" />
+              </div>
+              <div>
+                <label className="block text-slate-600 mb-1">Zoom ({Number(draft.groupPhotoZoom || 1).toFixed(2)}×)</label>
+                <input type="range" min="1" max="1.8" step="0.05" value={draft.groupPhotoZoom || 1} onChange={(e) => setDraft({ ...draft, groupPhotoZoom: Number(e.target.value) })} className="w-full" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+            <h3 className="text-base font-semibold text-slate-900">Homepage Copy</h3>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div><label className={labelClass}>Application / Choir Name</label><input value={draft.choirName} onChange={(e) => setDraft({ ...draft, choirName: e.target.value })} className={inputClass} /></div>
+              <div><label className={labelClass}>Church Name</label><input value={draft.churchName} onChange={(e) => setDraft({ ...draft, churchName: e.target.value })} className={inputClass} /></div>
+              <div className="sm:col-span-2"><label className={labelClass}>Hero Tagline</label><input value={draft.tagline} onChange={(e) => setDraft({ ...draft, tagline: e.target.value })} className={inputClass} /></div>
+              <div className="sm:col-span-2"><label className={labelClass}>Welcome Heading</label><input value={draft.welcomeTitle} onChange={(e) => setDraft({ ...draft, welcomeTitle: e.target.value })} className={inputClass} /></div>
+              <div className="sm:col-span-2"><label className={labelClass}>Welcome Message</label><textarea rows={3} value={draft.welcomeMessage} onChange={(e) => setDraft({ ...draft, welcomeMessage: e.target.value })} className={inputClass} /></div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <PrimaryButton type="submit" disabled={saving} className="px-6 py-2.5">
+              <Save className="w-4 h-4" /> {saving ? 'Publishing...' : 'Save & Publish Branding'}
+            </PrimaryButton>
+          </div>
+        </form>
+      )}
+
+      {tab === 'momo' && (
+        <form onSubmit={handleSaveSettings} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 max-w-2xl">
+          <h3 className="text-base font-semibold text-slate-900">Official Mobile Money & Contact Details</h3>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div><label className={labelClass}>Mobile Money Network</label><input value={draft.momoNetwork} onChange={(e) => setDraft({ ...draft, momoNetwork: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Mobile Money Number *</label><input required value={draft.momoNumber} onChange={(e) => setDraft({ ...draft, momoNumber: e.target.value })} className={`${inputClass} font-mono`} /></div>
+            <div className="sm:col-span-2"><label className={labelClass}>Registered Account Name *</label><input required value={draft.momoAccountName} onChange={(e) => setDraft({ ...draft, momoAccountName: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Contact Phone</label><input value={draft.contactPhone} onChange={(e) => setDraft({ ...draft, contactPhone: e.target.value })} className={inputClass} /></div>
+            <div><label className={labelClass}>Contact Email</label><input value={draft.contactEmail} onChange={(e) => setDraft({ ...draft, contactEmail: e.target.value })} className={inputClass} /></div>
+            <div className="sm:col-span-2"><label className={labelClass}>Church Location</label><input value={draft.location} onChange={(e) => setDraft({ ...draft, location: e.target.value })} className={inputClass} /></div>
+            <div className="sm:col-span-2"><label className={labelClass}>Rehearsal Schedule</label><input value={draft.rehearsalSchedule} onChange={(e) => setDraft({ ...draft, rehearsalSchedule: e.target.value })} className={inputClass} /></div>
+          </div>
+          <div className="flex justify-between pt-2">
+            <SecondaryButton onClick={() => setDraft(DEFAULT_SETTINGS)}>Reset Defaults</SecondaryButton>
+            <PrimaryButton type="submit" disabled={saving}><Save className="w-3.5 h-3.5" /> Save Settings</PrimaryButton>
+          </div>
+        </form>
+      )}
+
+      {tab === 'users' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
+                    <th className="px-4 py-3 font-medium">User</th>
+                    <th className="px-4 py-3 font-medium">Email</th>
+                    <th className="px-4 py-3 font-medium">Assigned Role</th>
+                    <th className="px-4 py-3 font-medium">Account Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {users.map((u) => (
+                    <tr key={u.uid}>
+                      <td className="px-4 py-3 font-medium text-slate-900">{u.displayName}</td>
+                      <td className="px-4 py-3 text-xs text-slate-600">{u.email}</td>
+                      <td className="px-4 py-3">
+                        <select value={u.role} onChange={(e) => updateUserRole(u.uid, e.target.value as UserRole)} className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white">
+                          {ALL_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </td>
+                      <td className="px-4 py-3">
+                        <select value={u.status} onChange={(e) => updateUserStatus(u.uid, e.target.value as UserAccount['status'])} className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg bg-white">
+                          <option value="active">active</option>
+                          <option value="suspended">suspended</option>
+                          <option value="pending">pending</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <h4 className="text-sm font-semibold text-slate-900 mb-3">Role Responsibility Reference</h4>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {ALL_ROLES.map((r) => (
+                <div key={r} className="border border-slate-100 rounded-lg p-3 bg-slate-50/50">
+                  <div className="font-semibold text-[#122B56]">{r}</div>
+                  <div className="text-slate-600 mt-1 leading-relaxed">{ROLE_RESPONSIBILITIES[r]}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'audit' && (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
+                  <th className="px-4 py-3 font-medium">Timestamp</th>
+                  <th className="px-4 py-3 font-medium">Module</th>
+                  <th className="px-4 py-3 font-medium">Action</th>
+                  <th className="px-4 py-3 font-medium">Actor</th>
+                  <th className="px-4 py-3 font-medium">Details</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {audits.map((a) => (
+                  <tr key={a.id}>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">{new Date(a.timestamp).toLocaleString('en-GB', { timeZone: 'Africa/Accra' })}</td>
+                    <td className="px-4 py-2.5 text-xs font-medium text-[#122B56]">{a.module}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-900">{a.action}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-700">{a.actorName}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs truncate">{a.details}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

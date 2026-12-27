@@ -1,0 +1,161 @@
+import React, { useEffect, useState } from 'react';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { db } from '../../lib/firebase';
+import { exportToCSV, exportToExcel, exportToPDF } from '../../lib/exports';
+import { formatDateGH, formatGHS } from '../../lib/utils';
+import { AttendanceRecord, ChoirMember, FinancialTransaction, Robe } from '../../types';
+import { ExportMenu, PageHeader, StatMetric } from '../UI';
+
+export function ReportsView() {
+  const [members, setMembers] = useState<ChoirMember[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [income, setIncome] = useState<FinancialTransaction[]>([]);
+  const [expenses, setExpenses] = useState<FinancialTransaction[]>([]);
+  const [robes, setRobes] = useState<Robe[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [m, a, i, e, r] = await Promise.all([
+          getDocs(query(collection(db, 'members'), limit(400))).catch(() => null),
+          getDocs(query(collection(db, 'attendance'), limit(600))).catch(() => null),
+          getDocs(query(collection(db, 'income'), limit(300))).catch(() => null),
+          getDocs(query(collection(db, 'expenses'), limit(300))).catch(() => null),
+          getDocs(query(collection(db, 'robes'), limit(200))).catch(() => null),
+        ]);
+        if (m) setMembers(m.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ChoirMember, 'id'>) })));
+        if (a) setAttendance(a.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AttendanceRecord, 'id'>) })));
+        if (i) setIncome(i.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FinancialTransaction, 'id'>) })));
+        if (e) setExpenses(e.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FinancialTransaction, 'id'>) })));
+        if (r) setRobes(r.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Robe, 'id'>) })));
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const totalInc = income.reduce((s, x) => s + x.amount, 0);
+  const totalExp = expenses.reduce((s, x) => s + x.amount, 0);
+  const attRate = attendance.length > 0 ? Math.round((attendance.filter((a) => a.status === 'PRESENT' || a.status === 'LATE').length / attendance.length) * 100) : 0;
+
+  const voiceBreakdown = ['Soprano', 'Alto', 'Tenor', 'Bass'].map((v) => ({
+    voice: v,
+    active: members.filter((m) => m.voiceCategory === v && m.status === 'Active').length,
+    inactive: members.filter((m) => m.voiceCategory === v && m.status !== 'Active').length,
+  }));
+
+  const attBreakdown = ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].map((s) => ({
+    status: s,
+    count: attendance.filter((a) => a.status === s).length,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Reports & Analytics"
+        subtitle="Executive summaries across membership, attendance, finances, and robe inventory with Excel, CSV, and PDF exports."
+      />
+
+      {loading ? (
+        <div className="h-64 bg-slate-200 rounded-xl animate-pulse" />
+      ) : (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatMetric label="Total Membership" value={members.length} note={`${members.filter((m) => m.status === 'Active').length} active`} tone="navy" />
+            <StatMetric label="Attendance Rate" value={`${attRate}%`} note={`${attendance.length} logged entries`} tone="green" />
+            <StatMetric label="Net Treasury Balance" value={formatGHS(totalInc - totalExp)} note={`Income ${formatGHS(totalInc)}`} />
+            <StatMetric label="Robe Inventory" value={robes.length} note={`${robes.filter((r) => r.status === 'Available').length} available`} />
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-semibold text-slate-900">Membership by Voice & Status</h3>
+                <ExportMenu
+                  label="Export"
+                  onExcel={() => exportToExcel('AESDAC_Voice_Report', 'Voice', voiceBreakdown)}
+                  onCSV={() => exportToCSV('AESDAC_Voice_Report', voiceBreakdown)}
+                  onPDF={() => exportToPDF('AESDAC_Voice_Report', 'Voice Section Report', `${members.length} total members`, ['Voice', 'Active', 'Inactive'], voiceBreakdown.map((v) => [v.voice, v.active, v.inactive]))}
+                />
+              </div>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={voiceBreakdown}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="voice" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="active" name="Active" fill="#122B56" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="inactive" name="Inactive" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-semibold text-slate-900">Attendance Status Summary</h3>
+                <ExportMenu
+                  label="Export"
+                  onExcel={() => exportToExcel('AESDAC_Attendance_Summary', 'Summary', attBreakdown)}
+                  onCSV={() => exportToCSV('AESDAC_Attendance_Summary', attBreakdown)}
+                  onPDF={() => exportToPDF('AESDAC_Attendance_Summary', 'Attendance Summary', `${attRate}% rate`, ['Status', 'Count'], attBreakdown.map((x) => [x.status, x.count]))}
+                />
+              </div>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={attBreakdown}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                    <XAxis dataKey="status" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#B4842E" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Exportable Report Catalogue */}
+          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+            {[
+              {
+                title: 'Complete Membership Register',
+                desc: `${members.length} member records including voice parts, gender, contacts, and status.`,
+                excel: () => exportToExcel('AESDAC_Members_Full', 'Members', members.map((m) => ({ ID: m.membershipId, Name: m.fullName, Gender: m.gender, Voice: m.voiceCategory, Status: m.status, Joined: formatDateGH(m.dateJoined) }))),
+                csv: () => exportToCSV('AESDAC_Members_Full', members.map((m) => ({ ID: m.membershipId, Name: m.fullName, Gender: m.gender, Voice: m.voiceCategory, Status: m.status }))),
+                pdf: () => exportToPDF('AESDAC_Members_Full', 'Membership Register', `${members.length} members`, ['ID', 'Name', 'Gender', 'Voice', 'Status'], members.map((m) => [m.membershipId, m.fullName, m.gender, m.voiceCategory, m.status])),
+              },
+              {
+                title: 'Income & Expenditure Statement',
+                desc: `Income ${formatGHS(totalInc)} · Expenditure ${formatGHS(totalExp)} · Balance ${formatGHS(totalInc - totalExp)}.`,
+                excel: () => exportToExcel('AESDAC_Finance_Report', 'Ledger', [...income, ...expenses].map((t) => ({ Date: formatDateGH(t.date), Type: t.type, Category: t.category, Description: t.description, Amount: t.amount }))),
+                csv: () => exportToCSV('AESDAC_Finance_Report', [...income, ...expenses].map((t) => ({ Date: formatDateGH(t.date), Type: t.type, Category: t.category, Description: t.description, Amount: t.amount }))),
+                pdf: () => exportToPDF('AESDAC_Finance_Report', 'Income & Expenditure Report', `Balance ${formatGHS(totalInc - totalExp)}`, ['Date', 'Type', 'Category', 'Description', 'GHS'], [...income, ...expenses].map((t) => [formatDateGH(t.date), t.type.toUpperCase(), t.category, t.description, t.amount.toFixed(2)])),
+              },
+              {
+                title: 'Choir Robe Inventory Report',
+                desc: `${robes.length} robes tracked across available, issued, and maintenance states.`,
+                excel: () => exportToExcel('AESDAC_Robes_Report', 'Robes', robes.map((r) => ({ RobeID: r.robeId, Type: r.type, Size: r.size, Condition: r.condition, Status: r.status, IssuedTo: r.issuedToName || '' }))),
+                csv: () => exportToCSV('AESDAC_Robes_Report', robes.map((r) => ({ RobeID: r.robeId, Type: r.type, Size: r.size, Condition: r.condition, Status: r.status, IssuedTo: r.issuedToName || '' }))),
+                pdf: () => exportToPDF('AESDAC_Robes_Report', 'Choir Robe Inventory', `${robes.length} items`, ['Robe ID', 'Type', 'Size', 'Condition', 'Status', 'Issued To'], robes.map((r) => [r.robeId, r.type, r.size, r.condition, r.status, r.issuedToName || '—'])),
+              },
+            ].map((rep) => (
+              <div key={rep.title} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-semibold text-slate-900">{rep.title}</div>
+                  <div className="text-xs text-slate-500 mt-0.5">{rep.desc}</div>
+                </div>
+                <ExportMenu label="Download Report" onExcel={rep.excel} onCSV={rep.csv} onPDF={rep.pdf} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,265 @@
+import React, { useState } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  Award,
+  CalendarDays,
+  ClipboardCheck,
+  Wallet,
+  Smartphone,
+  Music,
+  Shirt,
+  FileText,
+  Megaphone,
+  HeartHandshake,
+  ShieldAlert,
+  Camera,
+  Images,
+  Archive,
+  BarChart3,
+  Settings,
+  LogOut,
+  Menu,
+  X,
+  Home,
+  KeyRound,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { AppRoute, UserRole } from '../types';
+import { DEFAULT_IMAGES, ROLE_GROUPS } from '../lib/constants';
+import { canAccess } from '../lib/utils';
+import { Modal, PrimaryButton, SafeImage, inputClass, labelClass } from './UI';
+
+interface NavItem {
+  id: AppRoute;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  roles?: UserRole[]; // undefined means all authenticated users
+  group: string;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Overview' },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone, group: 'Overview' },
+  { id: 'members', label: 'Members', icon: Users, group: 'People & Governance', roles: [...ROLE_GROUPS.memberManagers, ...ROLE_GROUPS.financeStaff, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.robeStaff, ...ROLE_GROUPS.welfareStaff] },
+  { id: 'leadership', label: 'Leadership', icon: Award, group: 'People & Governance' },
+  { id: 'programmes', label: 'Programmes', icon: CalendarDays, group: 'Worship & Operations' },
+  { id: 'attendance', label: 'Rehearsals & Attendance', icon: ClipboardCheck, group: 'Worship & Operations' },
+  { id: 'music', label: 'Music Library', icon: Music, group: 'Worship & Operations' },
+  { id: 'robes', label: 'Choir Robes', icon: Shirt, group: 'Worship & Operations' },
+  { id: 'payments', label: 'Mobile Money Payments', icon: Smartphone, group: 'Finance & Care' },
+  { id: 'finance', label: 'Finance & Ledgers', icon: Wallet, group: 'Finance & Care', roles: ROLE_GROUPS.financeStaff },
+  { id: 'welfare', label: 'Welfare Care', icon: HeartHandshake, group: 'Finance & Care', roles: ROLE_GROUPS.welfareStaff },
+  { id: 'meetings', label: 'Meetings & Minutes', icon: FileText, group: 'Administration' },
+  { id: 'disciplinary', label: 'Disciplinary Cases', icon: ShieldAlert, group: 'Administration', roles: ROLE_GROUPS.disciplinaryStaff },
+  { id: 'gallery-members', label: 'Members Gallery', icon: Camera, group: 'Galleries & Heritage' },
+  { id: 'gallery-events', label: 'Events Gallery', icon: Images, group: 'Galleries & Heritage' },
+  { id: 'gallery-archives', label: 'History & Archives', icon: Archive, group: 'Galleries & Heritage' },
+  { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, group: 'System', roles: [...ROLE_GROUPS.executive, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.financeStaff] },
+  { id: 'settings', label: 'System & Branding', icon: Settings, group: 'System', roles: ['System Administrator'] },
+];
+
+export function DashboardShell({ children }: { children: React.ReactNode }) {
+  const { userAccount, settings, route, setRoute, logout, changePassword, notify } = useApp();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => !item.roles || canAccess(userAccount?.role, item.roles)
+  );
+  const groups = Array.from(new Set(visibleItems.map((i) => i.group)));
+  const currentLabel = NAV_ITEMS.find((i) => i.id === route)?.label || 'Dashboard';
+
+  const handlePwSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPw.length < 6) {
+      notify('Password must be at least 6 characters.', 'error');
+      return;
+    }
+    if (newPw !== confirmPw) {
+      notify('Passwords do not match.', 'error');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await changePassword(newPw);
+      setPwOpen(false);
+      setNewPw('');
+      setConfirmPw('');
+    } catch (err: unknown) {
+      notify(err instanceof Error ? err.message : 'Unable to update password.', 'error');
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-[#0A1833] text-slate-200">
+      <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
+        <button
+          onClick={() => {
+            setRoute('home');
+            setSidebarOpen(false);
+          }}
+          className="flex items-center gap-2.5 text-left cursor-pointer"
+        >
+          <img
+            src={settings.logoUrl || DEFAULT_IMAGES.logo}
+            alt={settings.choirName}
+            referrerPolicy="no-referrer"
+            className="w-8 h-8 rounded-full object-contain bg-white p-0.5 shrink-0"
+          />
+          <div className="leading-tight min-w-0">
+            <div className="font-serif text-base font-semibold text-white truncate">
+              {settings.choirName}
+            </div>
+            <div className="text-[10px] text-[#EBDCB8] truncate">Ashongman Estate SDA</div>
+          </div>
+        </button>
+        <button
+          onClick={() => setSidebarOpen(false)}
+          className="lg:hidden p-1.5 text-slate-300 hover:text-white"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {groups.map((grp) => (
+          <div key={grp}>
+            <div className="px-3 text-[11px] font-medium text-slate-400 mb-1.5">{grp}</div>
+            <div className="space-y-0.5">
+              {visibleItems
+                .filter((i) => i.group === grp)
+                .map((item) => {
+                  const Icon = item.icon;
+                  const active = route === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        setRoute(item.id);
+                        setSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#1A3A70] text-white'
+                          : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#EBDCB8]' : 'text-slate-400'}`} />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="p-3 border-t border-white/10 space-y-1 shrink-0">
+        <button
+          onClick={() => {
+            setRoute('home');
+            setSidebarOpen(false);
+          }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white rounded-lg cursor-pointer"
+        >
+          <Home className="w-4 h-4 text-slate-400" />
+          Public Homepage
+        </button>
+        <button
+          onClick={() => setPwOpen(true)}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white rounded-lg cursor-pointer"
+        >
+          <KeyRound className="w-4 h-4 text-slate-400" />
+          Change Password
+        </button>
+        <button
+          onClick={logout}
+          className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium text-red-300 hover:bg-red-950/50 hover:text-red-200 rounded-lg cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#F8FAFC]">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile Drawer */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-slate-950/60" onClick={() => setSidebarOpen(false)} />
+          <aside className="relative w-64 max-w-[85vw] h-full z-10">{sidebarContent}</aside>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700"
+              aria-label="Open menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="text-xs text-slate-500 truncate">
+              Portal <span className="mx-1.5 text-slate-300">/</span>
+              <span className="font-medium text-slate-900">{currentLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="hidden sm:block text-right leading-tight">
+              <div className="text-xs font-semibold text-slate-900">{userAccount?.displayName}</div>
+              <div className="text-[11px] text-slate-500">{userAccount?.role}</div>
+            </div>
+            <div className="w-9 h-9 rounded-full overflow-hidden border border-slate-200 shrink-0">
+              <SafeImage
+                src={userAccount?.photoUrl}
+                alt={userAccount?.displayName || 'User'}
+                fallbackText={userAccount?.displayName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1380px] w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      <Modal open={pwOpen} onClose={() => setPwOpen(false)} title="Change Account Password" maxWidth="max-w-sm">
+        <form onSubmit={handlePwSubmit} className="space-y-4">
+          <div>
+            <label className={labelClass}>New Password</label>
+            <input type="password" required value={newPw} onChange={(e) => setNewPw(e.target.value)} className={inputClass} placeholder="At least 6 characters" />
+          </div>
+          <div>
+            <label className={labelClass}>Confirm New Password</label>
+            <input type="password" required value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} className={inputClass} />
+          </div>
+          <p className="text-xs text-slate-500">
+            Applies to Email/Password accounts. Google Sign-In accounts manage passwords via Google.
+          </p>
+          <PrimaryButton type="submit" disabled={pwSaving} className="w-full py-2.5">
+            {pwSaving ? 'Updating...' : 'Update Password'}
+          </PrimaryButton>
+        </form>
+      </Modal>
+    </div>
+  );
+}
