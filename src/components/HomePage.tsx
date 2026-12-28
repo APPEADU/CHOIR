@@ -284,10 +284,7 @@ export function HomePage() {
         <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pb-12 lg:pb-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-3xl [text-shadow:0_2px_14px_rgba(10,24,51,0.75)]">
             <div className="text-lg sm:text-2xl lg:text-3xl font-serif font-bold tracking-[0.05em] text-[#FDE68A] uppercase leading-snug mb-3">
-              {settings.churchName}
-              <span className="block sm:inline sm:ml-2 text-xs sm:text-sm lg:text-base font-sans font-semibold tracking-[0.18em] text-[#EBDCB8]">
-                · Accra, Ghana
-              </span>
+              {settings.churchName} · Accra, Ghana
             </div>
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium text-white leading-[1.12] tracking-tight mb-4">
               {settings.tagline}
