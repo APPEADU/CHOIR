@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, getDocs, limit, query } from 'firebase/firestore';
 import {
   BookOpenText,
@@ -12,17 +12,29 @@ import {
   Library,
   Hash,
   RefreshCw,
+  Globe,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { MusicResource } from '../../types';
 import { PageHeader, PrimaryButton, SecondaryButton, inputClass, labelClass } from '../UI';
 
-const ADVENTECH_API = 'https://sabbath-school.adventech.io/api/v2/en';
+const ADVENTECH_ROOT = 'https://sabbath-school.adventech.io/api/v2';
+const ADVENTECH_WEB_URL = 'https://sabbath-school.adventech.io/';
+const TWI_APP_PLAY_URL = 'https://play.google.com/store/apps/details?id=com.asante.twisabbathschool';
 const GC_ABSG_URL = 'https://absg.adventist.org/';
 const SSNET_URL = 'https://ssnet.org/';
 const SDA_HYMNALS_URL = 'https://sdahymnals.com/Hymnal/';
 const HYMNARY_URL = 'https://hymnary.org/hymnal/SDAH1985';
+const EGW_WRITINGS_URL = 'https://egwwritings.org/';
+const WHITE_ESTATE_URL = 'https://whiteestate.org/';
+
+type SsLanguage = 'en' | 'tw';
+
+interface AdventechLanguage {
+  name?: string;
+  code?: string;
+}
 
 interface QuarterlySummary {
   id: string;
@@ -186,6 +198,62 @@ const QUICK_HYMNS: QuickHymn[] = [
   { number: 625, title: 'Higher Ground', section: 'Pilgrimage' },
 ];
 
+interface EgwBook {
+  code: string;
+  title: string;
+  category: 'Conflict of the Ages' | 'Devotional & Growth' | 'Family, Health & Education' | 'Ministry & Prophecy';
+  summary: string;
+  altUrl?: string;
+  altLabel?: string;
+}
+
+const EGW_CATEGORIES = [
+  'All',
+  'Conflict of the Ages',
+  'Devotional & Growth',
+  'Family, Health & Education',
+  'Ministry & Prophecy',
+] as const;
+
+const EGW_BOOKS: EgwBook[] = [
+  // Conflict of the Ages Series
+  { code: 'PP', title: 'Patriarchs and Prophets', category: 'Conflict of the Ages', summary: 'From Creation through the reign of King David.', altUrl: 'https://patriarchsandprophets.pub', altLabel: 'Web Reader' },
+  { code: 'PK', title: 'Prophets and Kings', category: 'Conflict of the Ages', summary: 'From Solomon through the Old Testament prophets.' },
+  { code: 'DA', title: 'The Desire of Ages', category: 'Conflict of the Ages', summary: 'The life, ministry, death, and resurrection of Jesus Christ.', altUrl: 'https://desireofages.pub', altLabel: 'Web Reader' },
+  { code: 'AA', title: 'The Acts of the Apostles', category: 'Conflict of the Ages', summary: 'The triumph of the early Christian church and the Gospel.' },
+  { code: 'GC', title: 'The Great Controversy', category: 'Conflict of the Ages', summary: 'From the destruction of Jerusalem to the earth made new.', altUrl: 'https://thegreatcontroversy.org', altLabel: 'Web Reader' },
+  // Devotional & Growth
+  { code: 'SC', title: 'Steps to Christ', category: 'Devotional & Growth', summary: 'A beloved guide to knowing Jesus personally and growing in grace.', altUrl: 'https://stepstochrist.pub', altLabel: 'Web Reader' },
+  { code: 'MB', title: 'Thoughts From the Mount of Blessing', category: 'Devotional & Growth', summary: 'Devotional insights on the Sermon on the Mount.' },
+  { code: 'COL', title: 'Christ’s Object Lessons', category: 'Devotional & Growth', summary: 'Spiritual truths revealed through the parables of Jesus.' },
+  { code: 'Mar', title: 'Maranatha', category: 'Devotional & Growth', summary: 'Daily devotional readings on the blessed hope of Christ’s return.' },
+  { code: 'OHC', title: 'Our High Calling', category: 'Devotional & Growth', summary: 'Encouragement for victorious daily Christian living.' },
+  { code: 'MLT', title: 'My Life Today', category: 'Devotional & Growth', summary: 'Short daily inspiration for every season of the year.' },
+  // Family, Health & Education
+  { code: 'MH', title: 'The Ministry of Healing', category: 'Family, Health & Education', summary: 'Christ-centred principles for body, mind, and soul wellness.' },
+  { code: 'Ed', title: 'Education', category: 'Family, Health & Education', summary: 'True education as the harmonious development of the whole person.' },
+  { code: 'AH', title: 'The Adventist Home', category: 'Family, Health & Education', summary: 'Counsels for building joyful, Christ-centred families.' },
+  { code: 'CG', title: 'Child Guidance', category: 'Family, Health & Education', summary: 'Practical wisdom for nurturing children in faith and character.' },
+  { code: 'MYP', title: 'Messages to Young People', category: 'Family, Health & Education', summary: 'Guidance on purpose, service, music, and relationships.' },
+  { code: 'CD', title: 'Counsels on Diet and Foods', category: 'Family, Health & Education', summary: 'Balanced stewardship and Adventist health principles.' },
+  // Ministry & Prophecy
+  { code: 'EW', title: 'Early Writings', category: 'Ministry & Prophecy', summary: 'Foundational visions and experiences from the early Advent movement.' },
+  { code: 'GW', title: 'Gospel Workers', category: 'Ministry & Prophecy', summary: 'Spiritual counsel for ministers, leaders, and church workers.' },
+  { code: 'ChS', title: 'Christian Service', category: 'Ministry & Prophecy', summary: 'Mobilizing every member for active ministry and outreach.' },
+  { code: 'Ev', title: 'Evangelism', category: 'Ministry & Prophecy', summary: 'Reaching communities with love, clarity, and sacred music.' },
+  { code: 'LDE', title: 'Last Day Events', category: 'Ministry & Prophecy', summary: 'Compilation of end-time prophecies and readiness for Christ’s return.' },
+  { code: '1T', title: 'Testimonies for the Church, Vol. 1', category: 'Ministry & Prophecy', summary: 'Practical church counsels for revival, unity, and faithfulness.' },
+];
+
+function getEgwRefUrl(code: string, page?: string): string {
+  const cleanCode = code.trim() || 'SC';
+  const cleanPage = (page || '').trim();
+  if (cleanPage && /^\d+$/.test(cleanPage)) {
+    return `https://egwwritings.org/?ref=en_${encodeURIComponent(cleanCode)}.${cleanPage}`;
+  }
+  return `https://egwwritings.org/?ref=en_${encodeURIComponent(cleanCode)}`;
+}
+
 function parseAdventechDate(raw?: string): Date | null {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -279,9 +347,11 @@ function getHymnaryUrl(num: number): string {
 
 export function WorshipResourcesView() {
   const { setRoute } = useApp();
-  const [tab, setTab] = useState<'sabbath' | 'hymnal'>('sabbath');
+  const [tab, setTab] = useState<'sabbath' | 'hymnal' | 'egw'>('sabbath');
 
   // Sabbath School state
+  const [ssLanguage, setSsLanguage] = useState<SsLanguage>('en');
+  const [ssLangCode, setSsLangCode] = useState<string>('en');
   const [quarterlies, setQuarterlies] = useState<QuarterlySummary[]>([]);
   const [selectedQuarterlyId, setSelectedQuarterlyId] = useState('');
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
@@ -293,6 +363,7 @@ export function WorshipResourcesView() {
   const [loadingLessons, setLoadingLessons] = useState(false);
   const [loadingDay, setLoadingDay] = useState(false);
   const [ssError, setSsError] = useState('');
+  const quarterliesReqRef = useRef(0);
 
   // Hymnal state
   const [hymnNumber, setHymnNumber] = useState('214');
@@ -300,13 +371,81 @@ export function WorshipResourcesView() {
   const [librarySongs, setLibrarySongs] = useState<MusicResource[]>([]);
   const [libraryLoading, setLibraryLoading] = useState(false);
 
-  const loadQuarterlies = async () => {
+  // E.G. White Estate state
+  const [egwSearch, setEgwSearch] = useState('');
+  const [egwCategory, setEgwCategory] = useState<(typeof EGW_CATEGORIES)[number]>('All');
+  const [egwRefCode, setEgwRefCode] = useState('SC');
+  const [egwRefPage, setEgwRefPage] = useState('1');
+
+  const resolveTwiCode = async (): Promise<string[]> => {
+    const candidates: string[] = [];
+    try {
+      const langRes = await fetch(`${ADVENTECH_ROOT}/languages.json`);
+      if (langRes.ok) {
+        const langs = (await langRes.json()) as AdventechLanguage[];
+        const match = langs.find((l) => {
+          const name = (l.name || '').toLowerCase();
+          const code = (l.code || '').toLowerCase();
+          return name.includes('twi') || code === 'tw' || code === 'twi' || name.includes('akan') || code === 'ak';
+        });
+        if (match?.code) candidates.push(match.code);
+      }
+    } catch {
+      // Fall through to standard ISO codes below
+    }
+    for (const fallback of ['tw', 'twi', 'ak']) {
+      if (!candidates.includes(fallback)) candidates.push(fallback);
+    }
+    return candidates;
+  };
+
+  const loadQuarterlies = async (lang: SsLanguage = ssLanguage) => {
+    const reqId = ++quarterliesReqRef.current;
     setLoadingQuarterlies(true);
     setSsError('');
+    setQuarterlies([]);
+    setSelectedQuarterlyId('');
+    setLessons([]);
+    setSelectedLessonId('');
+    setDays([]);
+    setSelectedDayId('');
+    setDayContent(null);
+
     try {
-      const res = await fetch(`${ADVENTECH_API}/quarterlies/index.json`);
-      if (!res.ok) throw new Error('Unable to reach Sabbath School lesson feed.');
-      const data = (await res.json()) as QuarterlySummary[];
+      let data: QuarterlySummary[] | null = null;
+      let resolvedCode = 'en';
+
+      if (lang === 'tw') {
+        const candidates = await resolveTwiCode();
+        for (const code of candidates) {
+          if (reqId !== quarterliesReqRef.current) return;
+          try {
+            const res = await fetch(`${ADVENTECH_ROOT}/${encodeURIComponent(code)}/quarterlies/index.json`);
+            if (res.ok) {
+              const parsed = (await res.json()) as QuarterlySummary[];
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                data = parsed;
+                resolvedCode = code;
+                break;
+              }
+            }
+          } catch {
+            // Try next candidate code
+          }
+        }
+        if (!data) {
+          throw new Error('Unable to reach Twi Sabbath School feed.');
+        }
+      } else {
+        const res = await fetch(`${ADVENTECH_ROOT}/en/quarterlies/index.json`);
+        if (!res.ok) throw new Error('Unable to reach Sabbath School lesson feed.');
+        data = (await res.json()) as QuarterlySummary[];
+        resolvedCode = 'en';
+      }
+
+      if (reqId !== quarterliesReqRef.current) return;
+
+      setSsLangCode(resolvedCode);
       const now = new Date();
 
       // Prioritize Adult Bible Study Guides & Easy Reading editions
@@ -331,15 +470,23 @@ export function WorshipResourcesView() {
         setSelectedQuarterlyId(standardCurrent.id);
       }
     } catch {
-      setSsError('Could not load the live Sabbath School Study Guide right now. Use the official links below to read directly.');
+      if (reqId !== quarterliesReqRef.current) return;
+      setSsError(
+        lang === 'tw'
+          ? 'Could not load the live Twi Sabbath School lessons right now. You can open Adventech or the Twi Sabbath School app directly using the links below, or switch back to English.'
+          : 'Could not load the live Sabbath School Study Guide right now. Use the official links below to read directly.'
+      );
     } finally {
-      setLoadingQuarterlies(false);
+      if (reqId === quarterliesReqRef.current) {
+        setLoadingQuarterlies(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadQuarterlies();
-  }, []);
+    loadQuarterlies(ssLanguage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ssLanguage]);
 
   // Load lessons when quarterly changes
   useEffect(() => {
@@ -350,7 +497,9 @@ export function WorshipResourcesView() {
       setSsError('');
       setDayContent(null);
       try {
-        const res = await fetch(`${ADVENTECH_API}/quarterlies/${selectedQuarterlyId}/index.json`);
+        const res = await fetch(
+          `${ADVENTECH_ROOT}/${encodeURIComponent(ssLangCode)}/quarterlies/${selectedQuarterlyId}/index.json`
+        );
         if (!res.ok) throw new Error('Unable to load quarterly lessons.');
         const data = (await res.json()) as { lessons?: LessonSummary[] };
         if (!active) return;
@@ -371,7 +520,7 @@ export function WorshipResourcesView() {
     return () => {
       active = false;
     };
-  }, [selectedQuarterlyId]);
+  }, [selectedQuarterlyId, ssLangCode]);
 
   // Load days when lesson changes
   useEffect(() => {
@@ -382,7 +531,7 @@ export function WorshipResourcesView() {
       setSsError('');
       try {
         const res = await fetch(
-          `${ADVENTECH_API}/quarterlies/${selectedQuarterlyId}/lessons/${selectedLessonId}/index.json`
+          `${ADVENTECH_ROOT}/${encodeURIComponent(ssLangCode)}/quarterlies/${selectedQuarterlyId}/lessons/${selectedLessonId}/index.json`
         );
         if (!res.ok) throw new Error('Unable to load daily readings.');
         const data = (await res.json()) as { days?: DaySummary[] };
@@ -403,7 +552,7 @@ export function WorshipResourcesView() {
     return () => {
       active = false;
     };
-  }, [selectedQuarterlyId, selectedLessonId]);
+  }, [selectedQuarterlyId, selectedLessonId, ssLangCode]);
 
   // Load specific day's content
   useEffect(() => {
@@ -413,7 +562,7 @@ export function WorshipResourcesView() {
       setLoadingDay(true);
       try {
         const res = await fetch(
-          `${ADVENTECH_API}/quarterlies/${selectedQuarterlyId}/lessons/${selectedLessonId}/days/${selectedDayId}/read/index.json`
+          `${ADVENTECH_ROOT}/${encodeURIComponent(ssLangCode)}/quarterlies/${selectedQuarterlyId}/lessons/${selectedLessonId}/days/${selectedDayId}/read/index.json`
         );
         if (!res.ok) throw new Error('Unable to load reading.');
         const data = (await res.json()) as DayReadResponse;
@@ -429,7 +578,7 @@ export function WorshipResourcesView() {
     return () => {
       active = false;
     };
-  }, [selectedQuarterlyId, selectedLessonId, selectedDayId]);
+  }, [selectedQuarterlyId, selectedLessonId, selectedDayId, ssLangCode]);
 
   // Load choir's own uploaded music library when switching to Hymnal tab
   useEffect(() => {
@@ -484,11 +633,25 @@ export function WorshipResourcesView() {
     );
   }, [librarySongs, hymnSearch]);
 
+  const filteredEgwBooks = useMemo(() => {
+    const q = egwSearch.trim().toLowerCase();
+    return EGW_BOOKS.filter((b) => {
+      const catMatch = egwCategory === 'All' || b.category === egwCategory;
+      const textMatch =
+        !q ||
+        b.title.toLowerCase().includes(q) ||
+        b.code.toLowerCase().includes(q) ||
+        b.summary.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q);
+      return catMatch && textMatch;
+    });
+  }, [egwSearch, egwCategory]);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sabbath School & SDA Hymnal"
-        subtitle="Read the General Conference Adult Sabbath School Study Guide daily and look up hymns from the 1985 Seventh-day Adventist Hymnal."
+        title="Sabbath School, Hymnal & E.G. White"
+        subtitle="Read the Adult Sabbath School Study Guide daily, look up 1985 SDA Hymnal songs, and explore books from the official Ellen G. White Estate."
         actions={
           <>
             <a
@@ -497,15 +660,15 @@ export function WorshipResourcesView() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white/15 border border-white/30 text-white hover:bg-white/25 transition-colors"
             >
-              <ExternalLink className="w-3.5 h-3.5" /> Official GC Study Guide
+              <ExternalLink className="w-3.5 h-3.5" /> GC Study Guide
             </a>
             <a
-              href={SDA_HYMNALS_URL}
+              href={EGW_WRITINGS_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg btn-primary-action"
             >
-              <Music className="w-3.5 h-3.5" /> Online SDA Hymnal
+              <BookOpenText className="w-3.5 h-3.5" /> EGW Writings
             </a>
           </>
         }
@@ -535,6 +698,17 @@ export function WorshipResourcesView() {
           <Music className="w-3.5 h-3.5" />
           SDA Hymnal (1985)
         </button>
+        <button
+          onClick={() => setTab('egw')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
+            tab === 'egw'
+              ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/70'
+          }`}
+        >
+          <Library className="w-3.5 h-3.5" />
+          E.G. White Estate
+        </button>
       </div>
 
       {tab === 'sabbath' ? (
@@ -549,12 +723,39 @@ export function WorshipResourcesView() {
                 className="w-24 h-32 rounded-xl object-cover shadow-md border border-blue-200/60 shrink-0"
               />
             )}
-            <div className="flex-1 min-w-0 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">
-                General Conference · Adult Bible Study Guide
+            <div className="flex-1 min-w-0 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-amber-700">
+                  General Conference · {ssLanguage === 'tw' ? 'Twi Sabbath School Study Guide' : 'Adult Bible Study Guide'}
+                </div>
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/80">
+                  <Globe className="w-3.5 h-3.5 text-blue-700 ml-1.5" />
+                  <button
+                    type="button"
+                    onClick={() => setSsLanguage('en')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
+                      ssLanguage === 'en'
+                        ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm'
+                        : 'text-slate-700 hover:bg-white/70'
+                    }`}
+                  >
+                    English
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSsLanguage('tw')}
+                    className={`px-3 py-1 text-xs font-semibold rounded-md cursor-pointer transition-colors ${
+                      ssLanguage === 'tw'
+                        ? 'bg-gradient-to-r from-[#059669] to-[#0F766E] text-white shadow-sm'
+                        : 'text-slate-700 hover:bg-white/70'
+                    }`}
+                  >
+                    Twi (Akan)
+                  </button>
+                </div>
               </div>
               <h2 className="text-2xl font-serif font-semibold text-[#12326B]">
-                {activeQuarterly?.title || 'Adult Sabbath School Study Guide'}
+                {activeQuarterly?.title || (ssLanguage === 'tw' ? 'Twi Sabbath School Study Guide' : 'Adult Sabbath School Study Guide')}
               </h2>
               {activeQuarterly?.human_date && (
                 <div className="text-xs font-medium text-blue-700 flex items-center gap-1.5">
@@ -569,7 +770,9 @@ export function WorshipResourcesView() {
               )}
             </div>
             <div className="w-full lg:w-72 shrink-0 space-y-2">
-              <label className={labelClass}>Choose Quarterly / Edition</label>
+              <label className={labelClass}>
+                {ssLanguage === 'tw' ? 'Choose Twi Quarterly' : 'Choose Quarterly / Edition'}
+              </label>
               <select
                 value={selectedQuarterlyId}
                 onChange={(e) => setSelectedQuarterlyId(e.target.value)}
@@ -585,20 +788,42 @@ export function WorshipResourcesView() {
               <div className="flex flex-wrap gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={loadQuarterlies}
+                  onClick={() => loadQuarterlies(ssLanguage)}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" /> Refresh
                 </button>
                 <span className="text-slate-300">·</span>
-                <a
-                  href={SSNET_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  ssnet.org <ExternalLink className="w-3 h-3" />
-                </a>
+                {ssLanguage === 'tw' ? (
+                  <>
+                    <a
+                      href={ADVENTECH_WEB_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      Adventech <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <span className="text-slate-300">·</span>
+                    <a
+                      href={TWI_APP_PLAY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline"
+                    >
+                      Twi App <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </>
+                ) : (
+                  <a
+                    href={SSNET_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    ssnet.org <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -609,14 +834,26 @@ export function WorshipResourcesView() {
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span>{ssError}</span>
               </div>
-              <a
-                href={GC_ABSG_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 shrink-0"
-              >
-                Open absg.adventist.org <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {ssLanguage === 'tw' && (
+                  <a
+                    href={TWI_APP_PLAY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800"
+                  >
+                    Twi SS App <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                <a
+                  href={ssLanguage === 'tw' ? ADVENTECH_WEB_URL : GC_ABSG_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700"
+                >
+                  {ssLanguage === 'tw' ? 'Open Adventech' : 'Open absg.adventist.org'} <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
           )}
 
@@ -760,28 +997,28 @@ export function WorshipResourcesView() {
 
                         <div className="pt-4 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                           <span>
-                            Lesson content sourced from the General Conference Adult Bible Study Guide via the open Adventech feed.
+                            Lesson content sourced from the General Conference Adult Bible Study Guide ({ssLanguage === 'tw' ? 'Twi edition' : 'English edition'}) via the open Adventech feed.
                           </span>
                           <a
-                            href={GC_ABSG_URL}
+                            href={ssLanguage === 'tw' ? ADVENTECH_WEB_URL : GC_ABSG_URL}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
                           >
-                            Read on absg.adventist.org <ExternalLink className="w-3 h-3" />
+                            {ssLanguage === 'tw' ? 'Read on Adventech' : 'Read on absg.adventist.org'} <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
                       </>
                     ) : (
                       <div className="py-10 text-center space-y-3 text-sm text-slate-600">
-                        <p>Select a lesson and day above, or read directly on the General Conference portal.</p>
+                        <p>Select a lesson and day above, or read directly on the official Sabbath School portal.</p>
                         <a
-                          href={GC_ABSG_URL}
+                          href={ssLanguage === 'tw' ? ADVENTECH_WEB_URL : GC_ABSG_URL}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#12326B] text-white hover:bg-[#1D4ED8]"
                         >
-                          Open absg.adventist.org <ExternalLink className="w-3.5 h-3.5" />
+                          {ssLanguage === 'tw' ? 'Open Adventech' : 'Open absg.adventist.org'} <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       </div>
                     )}
@@ -791,7 +1028,7 @@ export function WorshipResourcesView() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'hymnal' ? (
         /* ---------------- SDA HYMNAL TAB ---------------- */
         <div className="space-y-6">
           {/* Quick Hymn Number Lookup */}
@@ -979,6 +1216,180 @@ export function WorshipResourcesView() {
               </div>
             )}
           </div>
+        </div>
+      ) : (
+        /* ---------------- E.G. WHITE ESTATE TAB ---------------- */
+        <div className="space-y-6">
+          {/* Official Portal Banner + Direct Reference Jump */}
+          <div className="bg-gradient-to-br from-[#0E244B] via-[#153977] to-[#1D4ED8] text-white rounded-2xl p-6 shadow-md border border-blue-400/30">
+            <div className="grid lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-7 space-y-2">
+                <div className="text-xs uppercase tracking-[0.14em] text-[#FDE68A] font-semibold">
+                  Ellen G. White Estate · Official Library
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-serif font-semibold">
+                  Read Spirit of Prophecy Books
+                </h2>
+                <p className="text-sm text-blue-100 leading-relaxed max-w-2xl">
+                  Browse the Conflict of the Ages series, devotionals, health, family, and ministry classics straight from the official Ellen G. White Writings platform (<strong className="text-white">egwwritings.org</strong>).
+                </p>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <a
+                    href={EGW_WRITINGS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg btn-primary-action"
+                  >
+                    Open egwwritings.org <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  <a
+                    href={WHITE_ESTATE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-white/15 border border-white/30 text-white hover:bg-white/25 transition-colors"
+                  >
+                    White Estate Home <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 bg-white/12 border border-white/25 rounded-xl p-4 space-y-3 backdrop-blur-sm">
+                <div className="text-xs font-semibold text-[#FDE68A]">
+                  Jump to a Book Reference (e.g. SC 15, DA 32)
+                </div>
+                <div className="grid grid-cols-12 gap-2">
+                  <div className="col-span-7">
+                    <select
+                      value={egwRefCode}
+                      onChange={(e) => setEgwRefCode(e.target.value)}
+                      className="w-full px-2.5 py-2 text-xs font-semibold text-slate-900 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FDE68A]"
+                    >
+                      {EGW_BOOKS.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.code} — {b.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-5">
+                    <input
+                      type="number"
+                      min="1"
+                      max="1000"
+                      value={egwRefPage}
+                      onChange={(e) => setEgwRefPage(e.target.value)}
+                      placeholder="Page"
+                      className="w-full px-3 py-2 text-xs font-mono font-semibold text-slate-900 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-[#FDE68A]"
+                    />
+                  </div>
+                </div>
+                <a
+                  href={getEgwRefUrl(egwRefCode, egwRefPage)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg btn-primary-action"
+                >
+                  Open {egwRefCode} {egwRefPage ? `p. ${egwRefPage}` : ''} on EGW Writings <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Search & Category Filter */}
+          <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-sm">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
+              <input
+                value={egwSearch}
+                onChange={(e) => setEgwSearch(e.target.value)}
+                placeholder="Search E.G. White books by title, code (SC, DA, GC), or topic..."
+                className={`${inputClass} pl-9`}
+              />
+            </div>
+            <select
+              value={egwCategory}
+              onChange={(e) => setEgwCategory(e.target.value as (typeof EGW_CATEGORIES)[number])}
+              className={`${inputClass} sm:w-60`}
+            >
+              {EGW_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'All' ? 'All Collections' : c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Books Grid */}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredEgwBooks.map((book, idx) => {
+              const cardThemes = [
+                { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+                { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+                { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+                { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+                { surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80', bar: 'from-[#0F766E] to-[#14B8A6]', accent: 'text-teal-700' },
+                { surface: 'from-[#FFF1F2] via-[#FFF8F9] to-white border-rose-200/80', bar: 'from-[#BE123C] to-[#FB7185]', accent: 'text-rose-700' },
+              ];
+              const theme = cardThemes[idx % cardThemes.length];
+              return (
+                <div
+                  key={book.code}
+                  className={`bg-gradient-to-br ${theme.surface} border rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between`}
+                >
+                  <div className={`h-1.5 bg-gradient-to-r ${theme.bar}`} />
+                  <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                        <span className={`font-semibold ${theme.accent}`}>{book.category}</span>
+                        <span className={`font-mono font-bold ${theme.accent}`}>{book.code}</span>
+                      </div>
+                      <h3 className="text-xl font-serif font-semibold text-slate-900">
+                        {book.title}
+                      </h3>
+                      <p className="text-xs text-slate-600 leading-relaxed mt-1.5">
+                        {book.summary}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200/70">
+                      <a
+                        href={getEgwRefUrl(book.code, '1')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#12326B] text-white hover:bg-[#1D4ED8] transition-colors"
+                      >
+                        Read Book <ExternalLink className="w-3 h-3" />
+                      </a>
+                      {book.altUrl && (
+                        <a
+                          href={book.altUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-blue-200 text-[#12326B] hover:bg-blue-50 transition-colors"
+                        >
+                          {book.altLabel || 'Official Site'} <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {filteredEgwBooks.length === 0 && (
+            <div className="bg-white border border-blue-200/80 rounded-xl p-8 text-center text-sm text-slate-600">
+              No books matched your filter. Try clearing the search or browse the complete library on{' '}
+              <a
+                href={EGW_WRITINGS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-700 hover:underline"
+              >
+                egwwritings.org
+              </a>
+              .
+            </div>
+          )}
         </div>
       )}
     </div>

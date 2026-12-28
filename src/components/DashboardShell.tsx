@@ -50,7 +50,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'programmes', label: 'Programmes', icon: CalendarDays, iconColor: 'text-violet-300', group: 'Worship & Operations' },
   { id: 'attendance', label: 'Rehearsals & Attendance', icon: ClipboardCheck, iconColor: 'text-teal-300', group: 'Worship & Operations' },
   { id: 'music', label: 'Music Library', icon: Music, iconColor: 'text-pink-300', group: 'Worship & Operations' },
-  { id: 'worship-resources', label: 'Sabbath School & Hymnal', icon: BookOpenText, iconColor: 'text-amber-300', group: 'Worship & Operations' },
+  { id: 'worship-resources', label: 'Study, Hymnal & EGW', icon: BookOpenText, iconColor: 'text-amber-300', group: 'Worship & Operations' },
   { id: 'robes', label: 'Choir Robes', icon: Shirt, iconColor: 'text-cyan-300', group: 'Worship & Operations' },
   { id: 'payments', label: 'Mobile Money Payments', icon: Smartphone, iconColor: 'text-amber-300', group: 'Finance & Care' },
   { id: 'finance', label: 'Finance & Ledgers', icon: Wallet, iconColor: 'text-emerald-300', group: 'Finance & Care', roles: ROLE_GROUPS.financeStaff },
