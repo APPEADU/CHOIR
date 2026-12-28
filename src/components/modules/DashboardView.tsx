@@ -38,11 +38,13 @@ import {
   ClipboardCheck,
   Receipt as ReceiptIcon,
   CalendarClock,
+  Upload,
+  Camera,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { ROLE_GROUPS } from '../../lib/constants';
-import { canAccess, formatDateGH, formatGHS, logAudit } from '../../lib/utils';
+import { canAccess, compressImageFile, formatDateGH, formatGHS, logAudit } from '../../lib/utils';
 import { seedDemoData, removeDemoData } from '../../lib/demoData';
 import {
   Announcement,
@@ -185,6 +187,7 @@ export function DashboardView() {
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false);
   const [profileForm, setProfileForm] = useState({
+    photoUrl: '',
     phone: '',
     whatsapp: '',
     address: '',
@@ -192,6 +195,7 @@ export function DashboardView() {
     emergencyContactPhone: '',
     nextOfKin: '',
   });
+  const [savingProfile, setSavingProfile] = useState(false);
 
   const loadData = async () => {
     if (!userAccount) return;
@@ -315,6 +319,7 @@ export function DashboardView() {
 
   const openProfileEdit = () => {
     setProfileForm({
+      photoUrl: linkedMember?.photoUrl || userAccount?.photoUrl || '',
       phone: linkedMember?.phone || '',
       whatsapp: linkedMember?.whatsapp || '',
       address: linkedMember?.address || '',
@@ -325,19 +330,63 @@ export function DashboardView() {
     setEditOpen(true);
   };
 
+  const handleProfilePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      let dataUrl = await compressImageFile(file, 520, 0.78);
+      if (dataUrl.length > 340000) {
+        dataUrl = await compressImageFile(file, 360, 0.68);
+      }
+      if (dataUrl.length > 340000) {
+        notify('Please choose a smaller image file.', 'error');
+        return;
+      }
+      setProfileForm((prev) => ({ ...prev, photoUrl: dataUrl }));
+    } catch {
+      notify('Could not process image. Please choose a valid JPG or PNG.', 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const saveProfileEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!linkedMember) return;
+    setSavingProfile(true);
     try {
+      const now = new Date().toISOString();
+      const photoChanged = profileForm.photoUrl !== (linkedMember.photoUrl || '');
+
       await updateDoc(doc(db, 'members', linkedMember.id), {
         ...profileForm,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       });
+
+      if (photoChanged) {
+        if (userAccount?.uid) {
+          await updateDoc(doc(db, 'users', userAccount.uid), {
+            photoUrl: profileForm.photoUrl,
+            updatedAt: now,
+          }).catch(() => undefined);
+        }
+        await updateDoc(doc(db, 'memberDirectory', linkedMember.id), {
+          photoUrl: profileForm.photoUrl,
+        }).catch(() => undefined);
+      }
+
       await refreshProfile();
       setEditOpen(false);
-      notify('Your contact details have been updated.', 'success');
+      notify(
+        photoChanged
+          ? 'Your profile picture and contact details have been updated.'
+          : 'Your contact details have been updated.',
+        'success'
+      );
     } catch (err: unknown) {
       notify(err instanceof Error ? err.message : 'Failed to update profile.', 'error');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -797,7 +846,7 @@ export function DashboardView() {
           {linkedMember && (
             <SecondaryButton onClick={openProfileEdit}>
               <Edit3 className="w-3.5 h-3.5" />
-              Update Contact Info
+              Update Contact Info & Photo
             </SecondaryButton>
           )}
         </div>
@@ -963,10 +1012,53 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* Edit Contact Details Modal */}
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Update Permitted Contact Information">
-        <form onSubmit={saveProfileEdit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+      {/* Edit Contact Details & Profile Picture Modal */}
+      <Modal open={editOpen} onClose={() => (!savingProfile ? setEditOpen(false) : undefined)} title="Update Contact Information & Profile Picture">
+        <form onSubmit={saveProfileEdit} className="space-y-5">
+          {/* Profile Picture Section */}
+          <div className="rounded-xl border border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-[#F8FAFF] to-[#FFFBEB] p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="relative w-20 h-20 rounded-full overflow-hidden ring-2 ring-blue-300 shadow-sm shrink-0 bg-white">
+              <SafeImage
+                src={profileForm.photoUrl}
+                alt={linkedMember?.fullName || userAccount?.displayName || 'Profile preview'}
+                fallbackText={linkedMember?.fullName || userAccount?.displayName}
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#12326B]">
+                <Camera className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>Profile Picture</span>
+              </div>
+              <p className="text-xs text-slate-600">
+                Upload a clear portrait photo (JPG or PNG). It will update across your dashboard, sidebar, and choir directory.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white border border-blue-300 text-[#12326B] rounded-lg cursor-pointer hover:bg-blue-50 transition-colors">
+                  <Upload className="w-3.5 h-3.5" />
+                  {profileForm.photoUrl ? 'Change Photo' : 'Upload Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleProfilePhotoUpload}
+                  />
+                </label>
+                {profileForm.photoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfileForm((prev) => ({ ...prev, photoUrl: '' }))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 rounded-lg cursor-pointer hover:bg-rose-100 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4 rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5]/60 via-white to-[#F4F8FF] p-4">
             <div>
               <label className={labelClass}>Telephone Number</label>
               <input value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} className={inputClass} />
@@ -994,8 +1086,10 @@ export function DashboardView() {
           </div>
           <p className="text-xs text-slate-500">Sensitive changes (name, voice category, membership status) require Secretary or Administrator approval.</p>
           <div className="flex justify-end gap-2 pt-2">
-            <SecondaryButton onClick={() => setEditOpen(false)}>Cancel</SecondaryButton>
-            <PrimaryButton type="submit">Save Changes</PrimaryButton>
+            <SecondaryButton disabled={savingProfile} onClick={() => setEditOpen(false)}>Cancel</SecondaryButton>
+            <PrimaryButton type="submit" disabled={savingProfile}>
+              {savingProfile ? 'Saving...' : 'Save Changes'}
+            </PrimaryButton>
           </div>
         </form>
       </Modal>

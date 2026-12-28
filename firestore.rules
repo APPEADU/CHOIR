@@ -608,7 +608,15 @@ service cloud.firestore {
     match /memberDirectory/{memberId} {
       allow get: if isValidId(memberId) && (existing().consentGallery == true || isSignedIn());
       allow list: if resource.data.consentGallery == true || isSignedIn();
-      allow create, update: if isValidId(memberId) && isMemberManager() && isValidDirectoryEntry(incoming());
+      allow create: if isValidId(memberId) && isMemberManager() && isValidDirectoryEntry(incoming());
+      allow update: if isValidId(memberId) && isSignedIn() && isValidDirectoryEntry(incoming()) && (
+        isMemberManager() ||
+        (
+          exists(/databases/$(database)/documents/members/$(memberId)) &&
+          get(/databases/$(database)/documents/members/$(memberId)).data.authUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['photoUrl'])
+        )
+      );
       allow delete: if isValidId(memberId) && isMemberManager();
     }
 
