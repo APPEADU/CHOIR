@@ -387,6 +387,7 @@ export type AppRoute =
   | 'finance'
   | 'payments'
   | 'music'
+  | 'worship-resources'
   | 'robes'
   | 'meetings'
   | 'announcements'

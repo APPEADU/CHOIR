@@ -17,6 +17,7 @@ import { PaymentsView } from './components/modules/PaymentsView';
 import { FinanceView } from './components/modules/FinanceView';
 import { ReportsView } from './components/modules/ReportsView';
 import { MusicLibraryView } from './components/modules/MusicLibraryView';
+import { WorshipResourcesView } from './components/modules/WorshipResourcesView';
 import { RobesView } from './components/modules/RobesView';
 import {
   AnnouncementsView,
@@ -102,6 +103,8 @@ function AppContent() {
         return <AttendanceView />;
       case 'music':
         return <MusicLibraryView />;
+      case 'worship-resources':
+        return <WorshipResourcesView />;
       case 'robes':
         return <RobesView />;
       case 'payments':
