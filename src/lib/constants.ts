@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   contactPhone: '+233 59 743 4742',
   contactEmail: 'choir@ashongmanestatesda.org',
   location: 'Ashongman Estate, Greater Accra Region, Ghana',
-  rehearsalSchedule: 'Tuesdays & Thursdays, 6:30 PM – 8:30 PM · Fridays, 6:00 PM',
+  rehearsalSchedule: 'Thursdays, 7:00 PM – 9:00 PM (every week)',
 };
 
 export const ALL_ROLES: UserRole[] = [

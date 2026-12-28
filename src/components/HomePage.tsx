@@ -431,7 +431,7 @@ export function HomePage() {
               <div className="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-600 space-y-3">
                 <div className="text-xs text-slate-500">Weekly Rehearsals · Choir Notice</div>
                 <p>
-                  Rehearsals meet Tuesdays and Thursdays at 6:30 PM and Fridays at 6:00 PM at the Ashongman Estate SDA Choir Fellowship Hall.
+                  Rehearsals meet every Thursday from 7:00 PM to 9:00 PM at the Ashongman Estate SDA Choir Fellowship Hall.
                 </p>
                 <p className="text-xs text-slate-500 pt-2 border-t border-slate-100">
                   Authorized administrators can publish live announcements inside the Member Portal.

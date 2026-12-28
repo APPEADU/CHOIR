@@ -104,7 +104,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       (snap) => {
         if (snap.exists()) {
           const data = snap.data() as Partial<SystemSettings>;
-          setSettings({ ...DEFAULT_SETTINGS, ...data });
+          const legacySchedule = 'Tuesdays & Thursdays, 6:30 PM – 8:30 PM · Fridays, 6:00 PM';
+          const rehearsalSchedule =
+            !data.rehearsalSchedule || data.rehearsalSchedule === legacySchedule
+              ? DEFAULT_SETTINGS.rehearsalSchedule
+              : data.rehearsalSchedule;
+          setSettings({ ...DEFAULT_SETTINGS, ...data, rehearsalSchedule });
         }
       },
       () => {
