@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   collection,
   getDocs,
@@ -34,6 +34,7 @@ export function HomePage() {
   const [galleryItems, setGalleryItems] = useState<GalleryMedia[]>([]);
   const [stats, setStats] = useState({ members: 48, active: 42, programmes: 12, heritageYears: 28 });
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
   const [mobileMenu, setMobileMenu] = useState(false);
 
   useEffect(() => {
@@ -144,6 +145,45 @@ export function HomePage() {
           },
         ];
 
+  const heroSlides = useMemo(() => {
+    const slides: Array<{ url: string; title: string; objectPosition?: string; zoom?: number }> = [];
+    const seen = new Set<string>();
+    const mainBanner = settings.bannerUrl || DEFAULT_IMAGES.banner;
+    if (mainBanner) {
+      slides.push({
+        url: mainBanner,
+        title: settings.churchName || 'Main Sanctuary',
+        objectPosition: settings.bannerPos || '50% 45%',
+        zoom: settings.bannerZoom || 1,
+      });
+      seen.add(mainBanner);
+    }
+    for (const item of displayGallery) {
+      if (item.type === 'photo' && item.url && !seen.has(item.url)) {
+        seen.add(item.url);
+        slides.push({
+          url: item.url,
+          title: item.title,
+          objectPosition: '50% 35%',
+          zoom: 1,
+        });
+      }
+    }
+    return slides;
+  }, [settings.bannerUrl, settings.bannerPos, settings.bannerZoom, settings.churchName, displayGallery]);
+
+  useEffect(() => {
+    setHeroSlideIdx((curr) => (heroSlides.length > 0 ? curr % heroSlides.length : 0));
+  }, [heroSlides.length]);
+
+  useEffect(() => {
+    if (heroSlides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((curr) => (curr + 1) % heroSlides.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [heroSlides.length]);
+
   const upcomingProgrammes = programmes.filter((p) => p.status === 'Upcoming').slice(0, 4);
   const recentActivities = programmes.filter((p) => p.status === 'Completed').slice(0, 3);
 
@@ -218,45 +258,41 @@ export function HomePage() {
         )}
       </header>
 
-      {/* Hero Section — Full-bleed architectural sanctuary backdrop */}
-      <section id="top" className="relative h-[540px] lg:h-[600px] overflow-hidden bg-[#0A1833]">
-        <SafeImage
-          src={settings.bannerUrl || DEFAULT_IMAGES.banner}
-          alt="Ashongman Estate SDA Church Sanctuary"
-          objectPosition={settings.bannerPos || '50% 45%'}
-          zoom={settings.bannerZoom || 1}
-          className="absolute inset-0 w-full h-full object-cover brightness-110 contrast-[1.03]"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0A1833]/65 via-[#0A1833]/20 to-transparent" />
-        <div className="relative z-10 max-w-7xl mx-auto px-6 h-full flex flex-col justify-end pb-14 lg:pb-20">
-          <div className="max-w-3xl [text-shadow:0_1px_10px_rgba(10,24,51,0.65)]">
-            <div className="text-xs font-medium tracking-[0.18em] text-[#EBDCB8] uppercase mb-3">
-              {settings.churchName} · Accra, Ghana
+      {/* Hero Section — Animated sanctuary & Moments with AESDAC Choir backdrop */}
+      <section id="top" className="relative h-[540px] lg:h-[600px] flex items-end overflow-hidden bg-[#0A1833]">
+        {heroSlides.map((slide, idx) => {
+          const isActive = idx === heroSlideIdx;
+          return (
+            <div
+              key={`${slide.url.slice(0, 48)}_${idx}`}
+              className={`absolute inset-0 transition-opacity duration-[1200ms] ease-in-out ${
+                isActive ? 'opacity-100 z-0 hero-slide-active' : 'opacity-0 pointer-events-none z-0'
+              }`}
+              aria-hidden={!isActive}
+            >
+              <SafeImage
+                src={slide.url}
+                alt={slide.title}
+                objectPosition={slide.objectPosition || '50% 35%'}
+                zoom={slide.zoom || 1}
+                className="w-full h-full object-cover brightness-110 contrast-[1.03]"
+              />
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif font-medium text-white leading-[1.08] tracking-tight mb-5">
+          );
+        })}
+        <div className="absolute inset-0 z-[1] bg-gradient-to-t from-[#0A1833]/78 via-[#0A1833]/28 to-[#0A1833]/10" />
+        <div className="relative z-10 max-w-7xl mx-auto px-6 w-full pb-12 lg:pb-16 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-3xl [text-shadow:0_2px_14px_rgba(10,24,51,0.75)]">
+            <div className="text-lg sm:text-2xl lg:text-3xl font-serif font-bold tracking-[0.05em] text-[#FDE68A] uppercase leading-snug mb-3">
+              {settings.churchName}
+              <span className="block sm:inline sm:ml-2 text-xs sm:text-sm lg:text-base font-sans font-semibold tracking-[0.18em] text-[#EBDCB8]">
+                · Accra, Ghana
+              </span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-medium text-white leading-[1.12] tracking-tight mb-4">
               {settings.tagline}
             </h1>
-            <div className="mb-6 pt-3 pb-3 border-y border-white/25 max-w-md space-y-1 text-sm sm:text-base font-serif italic text-[#EBDCB8]">
-              <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
-                  Sing:
-                </span>
-                I Will Go!
-              </div>
-              <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
-                  Sing:
-                </span>
-                Chosen For Mission!
-              </div>
-              <div>
-                <span className="font-sans not-italic text-[11px] font-semibold tracking-[0.14em] uppercase text-white/90 mr-2">
-                  Sing:
-                </span>
-                To Win Souls For Christ!
-              </div>
-            </div>
-            <p className="text-base sm:text-lg text-white max-w-2xl leading-relaxed mb-7">
+            <p className="text-base sm:text-lg text-white/95 max-w-2xl leading-relaxed mb-7">
               Unified in Christian worship, spiritual discipline, and choral excellence — serving the sanctuary and community every Sabbath.
             </p>
             <div className="flex flex-wrap items-center gap-4">
@@ -275,8 +311,96 @@ export function HomePage() {
               </a>
             </div>
           </div>
+
+          {heroSlides.length > 1 && (
+            <div className="flex flex-col lg:items-end gap-2 shrink-0 [text-shadow:0_1px_8px_rgba(10,24,51,0.7)]">
+              <div className="text-xs font-serif italic text-[#EBDCB8] max-w-xs lg:text-right truncate">
+                {heroSlides[heroSlideIdx]?.title}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHeroSlideIdx((curr) => (curr - 1 + heroSlides.length) % heroSlides.length)}
+                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/30 text-white border border-white/25 backdrop-blur-sm cursor-pointer transition-colors"
+                  aria-label="Previous moment"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {heroSlides.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setHeroSlideIdx(idx)}
+                      aria-label={`View slide ${idx + 1}`}
+                      className={`h-2 rounded-full cursor-pointer transition-all ${
+                        idx === heroSlideIdx ? 'w-6 bg-[#FDE68A]' : 'w-2 bg-white/50 hover:bg-white/80'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHeroSlideIdx((curr) => (curr + 1) % heroSlides.length)}
+                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/30 text-white border border-white/25 backdrop-blur-sm cursor-pointer transition-colors"
+                  aria-label="Next moment"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Choir Greeting & Response Banner (below the hero photo so the picture stays clear) */}
+      {(() => {
+        const greetingLines = [
+          {
+            call: settings.greetingCall1 ?? 'Sing:',
+            response: settings.greetingResponse1 ?? 'I Will Go!',
+            callColor: 'text-[#93C5FD]',
+            respColor: 'text-[#FDE68A]',
+          },
+          {
+            call: settings.greetingCall2 ?? 'Sing:',
+            response: settings.greetingResponse2 ?? 'Chosen For Mission!',
+            callColor: 'text-[#6EE7B7]',
+            respColor: 'text-white',
+          },
+          {
+            call: settings.greetingCall3 ?? 'Sing:',
+            response: settings.greetingResponse3 ?? 'To Win Souls For Christ!',
+            callColor: 'text-[#FDBA74]',
+            respColor: 'text-[#FDE047]',
+          },
+        ].filter((line) => line.call.trim() || line.response.trim());
+
+        if (greetingLines.length === 0) return null;
+
+        return (
+          <section className="bg-gradient-to-r from-[#0E244B] via-[#12326B] to-[#1D4ED8] border-y-2 border-[#D4A13B]/60">
+            <div className="max-w-7xl mx-auto px-6 py-7 lg:py-8">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 md:gap-0 md:divide-x md:divide-white/20 items-center text-center">
+                {greetingLines.map((line, idx) => (
+                  <div key={idx} className="md:px-6 flex flex-col items-center justify-center gap-1">
+                    {line.call.trim() && (
+                      <span className={`font-sans text-xs sm:text-sm font-bold tracking-[0.18em] uppercase ${line.callColor}`}>
+                        {line.call}
+                      </span>
+                    )}
+                    {line.response.trim() && (
+                      <span className={`font-serif italic font-bold text-2xl sm:text-3xl lg:text-[2.15rem] leading-tight ${line.respColor}`}>
+                        {line.response}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Operational Utility & Choir Statistics Strip */}
       <section className="bg-[#FBF9F5] border-b border-slate-200">

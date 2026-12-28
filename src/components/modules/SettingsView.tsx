@@ -468,6 +468,112 @@ export function SettingsView() {
               <div className="sm:col-span-2"><label className={labelClass}>Welcome Heading</label><input value={draft.welcomeTitle} onChange={(e) => setDraft({ ...draft, welcomeTitle: e.target.value })} className={inputClass} /></div>
               <div className="sm:col-span-2"><label className={labelClass}>Welcome Message</label><textarea rows={3} value={draft.welcomeMessage} onChange={(e) => setDraft({ ...draft, welcomeMessage: e.target.value })} className={inputClass} /></div>
             </div>
+
+            <div className="pt-4 border-t border-violet-200/70 space-y-4">
+              <div>
+                <h4 className="text-sm font-semibold text-[#12326B]">Choir Greeting &amp; Response</h4>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Customize the greeting (call) and response lines shown right below the homepage banner photo. Leave any row blank to hide it.
+                </p>
+              </div>
+              <div className="space-y-3">
+                {[
+                  {
+                    callKey: 'greetingCall1' as const,
+                    respKey: 'greetingResponse1' as const,
+                    label: 'Line 1',
+                    cardClass: 'from-[#EFF6FF] to-white border-blue-200/80',
+                    labelClass: 'text-blue-800',
+                  },
+                  {
+                    callKey: 'greetingCall2' as const,
+                    respKey: 'greetingResponse2' as const,
+                    label: 'Line 2',
+                    cardClass: 'from-[#ECFDF5] to-white border-emerald-200/80',
+                    labelClass: 'text-emerald-800',
+                  },
+                  {
+                    callKey: 'greetingCall3' as const,
+                    respKey: 'greetingResponse3' as const,
+                    label: 'Line 3',
+                    cardClass: 'from-[#FFFBEB] to-white border-amber-200/80',
+                    labelClass: 'text-amber-800',
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.callKey}
+                    className={`grid sm:grid-cols-12 gap-3 p-3.5 rounded-xl border bg-gradient-to-r ${row.cardClass}`}
+                  >
+                    <div className="sm:col-span-4">
+                      <label className={`block text-xs font-semibold mb-1 ${row.labelClass}`}>
+                        {row.label} · Greeting / Call
+                      </label>
+                      <input
+                        value={draft[row.callKey] ?? ''}
+                        maxLength={80}
+                        onChange={(e) => setDraft({ ...draft, [row.callKey]: e.target.value })}
+                        placeholder="e.g. Sing:"
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-8">
+                      <label className={`block text-xs font-semibold mb-1 ${row.labelClass}`}>
+                        {row.label} · Response
+                      </label>
+                      <input
+                        value={draft[row.respKey] ?? ''}
+                        maxLength={160}
+                        onChange={(e) => setDraft({ ...draft, [row.respKey]: e.target.value })}
+                        placeholder="e.g. I Will Go!"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Live Preview of Greeting & Response */}
+              <div className="rounded-xl bg-gradient-to-r from-[#0E244B] via-[#12326B] to-[#1D4ED8] border border-[#FDE68A]/50 p-5 shadow-md space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200 mb-2">
+                  Live Homepage Preview
+                </div>
+                {[
+                  {
+                    call: draft.greetingCall1,
+                    response: draft.greetingResponse1,
+                    callColor: 'text-[#93C5FD]',
+                    respColor: 'text-[#FDE68A]',
+                  },
+                  {
+                    call: draft.greetingCall2,
+                    response: draft.greetingResponse2,
+                    callColor: 'text-[#6EE7B7]',
+                    respColor: 'text-white',
+                  },
+                  {
+                    call: draft.greetingCall3,
+                    response: draft.greetingResponse3,
+                    callColor: 'text-[#FDBA74]',
+                    respColor: 'text-[#FDE047]',
+                  },
+                ]
+                  .filter((line) => (line.call || '').trim() || (line.response || '').trim())
+                  .map((line, idx) => (
+                    <div key={idx} className="flex flex-wrap items-baseline gap-2.5 leading-snug">
+                      {(line.call || '').trim() && (
+                        <span className={`font-sans text-sm sm:text-base font-bold tracking-[0.14em] uppercase ${line.callColor}`}>
+                          {line.call}
+                        </span>
+                      )}
+                      {(line.response || '').trim() && (
+                        <span className={`font-serif italic font-bold text-xl sm:text-2xl ${line.respColor}`}>
+                          {line.response}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end">

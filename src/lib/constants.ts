@@ -16,6 +16,12 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   welcomeTitle: 'Welcome to Ashongman Estate SDA Church Choir',
   welcomeMessage:
     'We are a Christ-centred musical ministry committed to uplifting worship, disciplined fellowship, and proclaiming the Three Angels’ Messages through sacred choral excellence in Accra, Ghana. Every Sabbath and every season, our voices unite in praise to God.',
+  greetingCall1: 'Sing:',
+  greetingResponse1: 'I Will Go!',
+  greetingCall2: 'Sing:',
+  greetingResponse2: 'Chosen For Mission!',
+  greetingCall3: 'Sing:',
+  greetingResponse3: 'To Win Souls For Christ!',
   logoUrl: DEFAULT_IMAGES.logo,
   bannerUrl: DEFAULT_IMAGES.banner,
   bannerPos: '50% 45%',

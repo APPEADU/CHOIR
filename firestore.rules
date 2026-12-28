@@ -578,7 +578,7 @@ service cloud.firestore {
 
     function isValidSettings(d) {
       return d.keys().hasAll(['choirName', 'momoNumber', 'momoAccountName']) &&
-        d.keys().size() <= 26 &&
+        d.keys().size() <= 32 &&
         isStr(d.choirName, 100) &&
         isStr(d.momoNumber, 30) &&
         isStr(d.momoAccountName, 140) &&
@@ -586,6 +586,12 @@ service cloud.firestore {
         isOptStr(d, 'tagline', 200) &&
         isOptStr(d, 'welcomeTitle', 160) &&
         isOptStr(d, 'welcomeMessage', 1800) &&
+        isOptStr(d, 'greetingCall1', 80) &&
+        isOptStr(d, 'greetingResponse1', 160) &&
+        isOptStr(d, 'greetingCall2', 80) &&
+        isOptStr(d, 'greetingResponse2', 160) &&
+        isOptStr(d, 'greetingCall3', 80) &&
+        isOptStr(d, 'greetingResponse3', 160) &&
         isOptStr(d, 'logoUrl', 350000) &&
         isOptStr(d, 'bannerUrl', 350000) &&
         isOptStr(d, 'bannerPos', 40) &&

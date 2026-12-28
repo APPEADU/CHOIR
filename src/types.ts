@@ -361,6 +361,12 @@ export interface SystemSettings {
   tagline?: string;
   welcomeTitle?: string;
   welcomeMessage?: string;
+  greetingCall1?: string;
+  greetingResponse1?: string;
+  greetingCall2?: string;
+  greetingResponse2?: string;
+  greetingCall3?: string;
+  greetingResponse3?: string;
   logoUrl?: string;
   bannerUrl?: string;
   bannerPos?: string;
