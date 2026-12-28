@@ -372,9 +372,9 @@ export function MusicLibraryView() {
         }
       />
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+      <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-sm">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -401,51 +401,63 @@ export function MusicLibraryView() {
         />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((s) => {
+          {filtered.map((s, idx) => {
             const hasPdf = Boolean((s.scoreChunkCount && s.scoreChunkCount > 0) || s.scoreUrl);
+            const cardThemes = [
+              { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+              { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+              { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+              { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+              { surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80', bar: 'from-[#0F766E] to-[#14B8A6]', accent: 'text-teal-700' },
+              { surface: 'from-[#FFF1F2] via-[#FFF8F9] to-white border-rose-200/80', bar: 'from-[#BE123C] to-[#FB7185]', accent: 'text-rose-700' },
+            ];
+            const theme = cardThemes[idx % cardThemes.length];
             return (
-              <div key={s.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-                    <span>
-                      {s.category} · {s.language || 'English'}
-                    </span>
-                    <TextStatus status={s.approved ? 'Approved' : 'Pending'} />
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-slate-900">{s.title}</h3>
-                  <div className="text-xs text-slate-600 mt-0.5">{s.composer}</div>
-                  <div className="text-xs text-slate-500 mt-2">
-                    Arrangement: {s.voiceArrangements || 'SATB'} · Level: {s.difficulty || 'Intermediate'}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-100">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <button
-                      onClick={() => {
-                        setSelected(s);
-                        setShowPdfPreview(false);
-                        setPdfLoadError('');
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#122B56] hover:underline cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 shrink-0" /> View Lyrics & Files
-                    </button>
-                    {hasPdf && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                        <FileText className="w-3 h-3 shrink-0" /> PDF
+              <div key={s.id} className={`bg-gradient-to-br ${theme.surface} border rounded-xl overflow-hidden shadow-sm flex flex-col justify-between`}>
+                <div className={`h-1.5 bg-gradient-to-r ${theme.bar}`} />
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-1.5">
+                      <span className={`font-semibold ${theme.accent}`}>
+                        {s.category} · {s.language || 'English'}
                       </span>
+                      <TextStatus status={s.approved ? 'Approved' : 'Pending'} />
+                    </div>
+                    <h3 className="text-xl font-serif font-semibold text-slate-900">{s.title}</h3>
+                    <div className="text-xs font-medium text-slate-700 mt-0.5">{s.composer}</div>
+                    <div className="text-xs text-slate-600 mt-2">
+                      Arrangement: <span className="font-medium text-slate-800">{s.voiceArrangements || 'SATB'}</span> · Level: {s.difficulty || 'Intermediate'}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-200/70">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <button
+                        onClick={() => {
+                          setSelected(s);
+                          setShowPdfPreview(false);
+                          setPdfLoadError('');
+                        }}
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${theme.accent} hover:underline cursor-pointer`}
+                      >
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" /> View Lyrics & Files
+                      </button>
+                      {hasPdf && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                          <FileText className="w-3 h-3 shrink-0" /> PDF
+                        </span>
+                      )}
+                    </div>
+                    {isStaff && (
+                      <button
+                        onClick={() => handleDelete(s)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-800 cursor-pointer"
+                        title="Delete song"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
-                  {isStaff && (
-                    <button
-                      onClick={() => handleDelete(s)}
-                      className="p-1.5 text-red-500 hover:text-red-700 cursor-pointer"
-                      title="Delete song"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
               </div>
             );
@@ -623,9 +635,24 @@ export function MusicLibraryView() {
       <Modal open={Boolean(selected)} onClose={closeDetailModal} title={selected?.title || ''}>
         {selected && (
           <div className="space-y-4">
-            <div className="text-xs text-slate-500">
-              {selected.composer} · {selected.category} · {selected.voiceArrangements} · {selected.language}
-            </div>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-2.5">
+                <dt className="text-[10px] uppercase tracking-wide font-semibold text-blue-700">Composer</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.composer}</dd>
+              </div>
+              <div className="rounded-xl border border-violet-200/80 bg-gradient-to-br from-[#F5F3FF] to-white p-2.5">
+                <dt className="text-[10px] uppercase tracking-wide font-semibold text-violet-700">Category</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.category}</dd>
+              </div>
+              <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-2.5">
+                <dt className="text-[10px] uppercase tracking-wide font-semibold text-emerald-700">Voices</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.voiceArrangements || 'SATB'}</dd>
+              </div>
+              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-2.5">
+                <dt className="text-[10px] uppercase tracking-wide font-semibold text-amber-700">Language</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.language || 'English'}</dd>
+              </div>
+            </dl>
 
             {((selected.scoreChunkCount && selected.scoreChunkCount > 0) ||
               selected.scoreUrl ||
@@ -722,7 +749,7 @@ export function MusicLibraryView() {
               />
             )}
 
-            <div className="bg-[#FBF9F5] border border-slate-200 rounded-lg p-5 whitespace-pre-wrap font-serif text-base leading-relaxed text-slate-800">
+            <div className="bg-gradient-to-br from-[#FFFDF7] via-[#FBF9F5] to-[#F4F8FF] border border-amber-200/80 rounded-xl p-5 whitespace-pre-wrap font-serif text-base leading-relaxed text-slate-800 shadow-inner">
               {selected.lyrics || 'No lyrics entered for this song yet.'}
             </div>
           </div>

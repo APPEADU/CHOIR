@@ -332,20 +332,20 @@ export function PaymentsView() {
       />
 
       {/* Official MoMo Account Banner */}
-      <div className="bg-[#122B56] text-white rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-gradient-to-br from-[#0E244B] via-[#153977] to-[#1D4ED8] text-white rounded-2xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-md border border-blue-400/30">
         <div>
-          <div className="text-xs uppercase tracking-[0.14em] text-[#EBDCB8] mb-1">
+          <div className="text-xs uppercase tracking-[0.14em] text-[#FDE68A] mb-1 font-semibold">
             Official Choir Payment Details ({settings.momoNetwork || 'MTN Mobile Money'})
           </div>
-          <div className="text-3xl font-mono font-semibold tabular-nums tracking-wide">
+          <div className="text-3xl font-mono font-semibold tabular-nums tracking-wide text-white">
             {settings.momoNumber}
           </div>
-          <div className="text-sm text-slate-200 mt-1">
+          <div className="text-sm text-blue-100 mt-1">
             Registered Name: <strong className="text-white">{settings.momoAccountName}</strong> · Currency: GHS
           </div>
         </div>
-        <div className="max-w-md bg-white/10 border border-white/20 rounded-lg p-3.5 text-xs text-slate-100 leading-relaxed">
-          <strong className="text-[#EBDCB8]">Important Verification Notice:</strong> Before confirming your MoMo PIN, verify the recipient name reads <strong>{settings.momoAccountName}</strong>. Payments are marked received only after verification by the Choir Treasurer.
+        <div className="max-w-md bg-white/12 border border-amber-300/35 rounded-xl p-3.5 text-xs text-blue-50 leading-relaxed backdrop-blur-sm">
+          <strong className="text-[#FDE68A]">Important Verification Notice:</strong> Before confirming your MoMo PIN, verify the recipient name reads <strong>{settings.momoAccountName}</strong>. Payments are marked received only after verification by the Choir Treasurer.
         </div>
       </div>
 
@@ -355,14 +355,14 @@ export function PaymentsView() {
         <StatMetric label="Digital Receipts Issued" value={receipts.length} tone="navy" />
       </div>
 
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
-        <button onClick={() => setTab('submit')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'submit' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/70 rounded-xl shadow-sm">
+        <button onClick={() => setTab('submit')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'submit' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           Submit Payment
         </button>
-        <button onClick={() => setTab('verify')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'verify' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button onClick={() => setTab('verify')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'verify' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           {isTreasurer ? `Treasurer Verification (${pendingCount})` : 'My Submissions'}
         </button>
-        <button onClick={() => setTab('receipts')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'receipts' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button onClick={() => setTab('receipts')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'receipts' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           Digital Receipts ({receipts.length})
         </button>
       </div>
@@ -370,7 +370,7 @@ export function PaymentsView() {
       {loading ? (
         <div className="h-56 bg-slate-200 rounded-xl animate-pulse" />
       ) : tab === 'submit' ? (
-        <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-6 space-y-5 max-w-3xl">
+        <form onSubmit={handleSubmit} className="bg-gradient-to-br from-[#F4F8FF] via-white to-[#FBF8EE] border border-blue-200/80 rounded-2xl p-6 space-y-5 max-w-3xl shadow-sm">
           <div className="grid sm:grid-cols-2 gap-4">
             <MemberSelect
               label="Member Name"
@@ -530,18 +530,18 @@ export function PaymentsView() {
         payments.length === 0 ? (
           <EmptyState title="No Payment Submissions" description="Submitted Mobile Money payments will appear here for Treasurer verification." />
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                    <th className="px-4 py-3 font-medium">Date</th>
-                    <th className="px-4 py-3 font-medium">Member</th>
-                    <th className="px-4 py-3 font-medium">Purpose</th>
-                    <th className="px-4 py-3 font-medium">Reference</th>
-                    <th className="px-4 py-3 font-medium text-right">Amount</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    {isTreasurer && <th className="px-4 py-3 font-medium text-right">Action</th>}
+                  <tr className="border-b border-blue-200/70 text-left text-xs">
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Member</th>
+                    <th className="px-4 py-3 font-semibold">Purpose</th>
+                    <th className="px-4 py-3 font-semibold">Reference</th>
+                    <th className="px-4 py-3 font-semibold text-right">Amount</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    {isTreasurer && <th className="px-4 py-3 font-semibold text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -551,8 +551,8 @@ export function PaymentsView() {
                       <tr key={p.id}>
                         <td className="px-4 py-3 font-mono text-xs text-slate-600">{formatDateGH(p.paymentDate)}</td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900">{p.memberName}</div>
-                          <div className="text-[11px] font-mono text-slate-500">{p.membershipId}</div>
+                          <div className="font-semibold text-[#12326B]">{p.memberName}</div>
+                          <div className="text-[11px] font-mono text-blue-700/80">{p.membershipId}</div>
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-700">
                           {p.purpose === 'OTHER – SPECIFY PAYMENT PURPOSE' ? p.customPurpose : p.purpose}
@@ -560,7 +560,7 @@ export function PaymentsView() {
                         <td className="px-4 py-3 font-mono text-xs text-slate-700">
                           <div>{p.transactionRef}</div>
                           {(p.paymentMethod || p.payerPhone) && (
-                            <div className="text-[11px] font-sans text-slate-500 mt-0.5">
+                            <div className="text-[11px] font-sans text-violet-700 mt-0.5">
                               {p.paymentMethod || 'Mobile Money'}
                               {p.payerPhone ? ` · ${p.payerPhone}` : ''}
                             </div>
@@ -571,7 +571,7 @@ export function PaymentsView() {
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-slate-900 text-right">{formatGHS(p.amount)}</td>
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-emerald-700 text-right">{formatGHS(p.amount)}</td>
                         <td className="px-4 py-3"><TextStatus status={p.status} /></td>
                         {isTreasurer && (
                           <td className="px-4 py-3 text-right">
@@ -592,29 +592,40 @@ export function PaymentsView() {
         <EmptyState title="No Verified Receipts Yet" description="Official digital PDF receipts are generated once the Treasurer approves a payment." />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {receipts.map((rcpt) => (
-            <div key={rcpt.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
-                  <span className="font-mono font-medium text-[#122B56]">{rcpt.receiptNumber}</span>
-                  <ReceiptIcon className="w-4 h-4 text-[#B4842E]" />
-                </div>
-                <div className="text-2xl font-mono font-semibold text-slate-900 tabular-nums">{formatGHS(rcpt.amount)}</div>
-                <div className="text-sm font-medium text-slate-800 mt-1">{rcpt.memberName}</div>
-                <div className="text-xs text-slate-500 mt-0.5">{rcpt.purpose}</div>
-                <div className="text-[11px] font-mono text-slate-400 mt-2">
-                  Ref: {rcpt.transactionRef} · {formatDateGH(rcpt.issuedDate)}
+          {receipts.map((rcpt, idx) => {
+            const cardThemes = [
+              { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700', amt: 'text-[#12326B]' },
+              { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700', amt: 'text-emerald-800' },
+              { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700', amt: 'text-amber-900' },
+            ];
+            const theme = cardThemes[idx % cardThemes.length];
+            return (
+              <div key={rcpt.id} className={`bg-gradient-to-br ${theme.surface} border rounded-xl overflow-hidden shadow-sm flex flex-col justify-between`}>
+                <div className={`h-1.5 bg-gradient-to-r ${theme.bar}`} />
+                <div className="p-5 flex-1 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className={`font-mono font-semibold ${theme.accent}`}>{rcpt.receiptNumber}</span>
+                      <ReceiptIcon className={`w-4 h-4 ${theme.accent}`} />
+                    </div>
+                    <div className={`text-2xl font-mono font-bold tabular-nums ${theme.amt}`}>{formatGHS(rcpt.amount)}</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-1">{rcpt.memberName}</div>
+                    <div className="text-xs text-slate-600 mt-0.5">{rcpt.purpose}</div>
+                    <div className="text-[11px] font-mono text-slate-500 mt-2">
+                      Ref: {rcpt.transactionRef} · {formatDateGH(rcpt.issuedDate)}
+                    </div>
+                  </div>
+                  <SecondaryButton
+                    onClick={() => exportReceiptPDF(rcpt, settings.momoAccountName)}
+                    className="w-full mt-4"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download PDF Receipt
+                  </SecondaryButton>
                 </div>
               </div>
-              <SecondaryButton
-                onClick={() => exportReceiptPDF(rcpt, settings.momoAccountName)}
-                className="w-full mt-4"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Download PDF Receipt
-              </SecondaryButton>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -628,20 +639,44 @@ export function PaymentsView() {
                 Warning: This transaction reference matches another payment submission in the system.
               </div>
             )}
-            <dl className="grid grid-cols-2 gap-3 text-xs border-b border-slate-100 pb-4">
-              <div><dt className="text-slate-500">Member</dt><dd className="font-medium text-slate-900 mt-0.5">{reviewItem.memberName} ({reviewItem.membershipId})</dd></div>
-              <div><dt className="text-slate-500">Amount</dt><dd className="font-mono font-semibold text-slate-900 mt-0.5">{formatGHS(reviewItem.amount)}</dd></div>
-              <div><dt className="text-slate-500">Network</dt><dd className="font-medium text-slate-900 mt-0.5">{reviewItem.paymentMethod || 'MTN Mobile Money'}</dd></div>
-              <div><dt className="text-slate-500">Sender Number</dt><dd className="font-mono text-slate-900 mt-0.5">{reviewItem.payerPhone || '—'}</dd></div>
-              <div><dt className="text-slate-500">Purpose</dt><dd className="text-slate-900 mt-0.5">{reviewItem.customPurpose || reviewItem.purpose}</dd></div>
-              <div><dt className="text-slate-500">Transaction Ref</dt><dd className="font-mono text-slate-900 mt-0.5">{reviewItem.transactionRef}</dd></div>
-              <div><dt className="text-slate-500">Date</dt><dd className="font-mono text-slate-900 mt-0.5">{formatDateGH(reviewItem.paymentDate)}</dd></div>
-              <div><dt className="text-slate-500">Current Status</dt><dd className="mt-0.5"><TextStatus status={reviewItem.status} /></dd></div>
+            <dl className="grid grid-cols-2 gap-3 text-xs pb-2">
+              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-blue-700">Member</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5">{reviewItem.memberName} ({reviewItem.membershipId})</dd>
+              </div>
+              <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-emerald-700">Amount</dt>
+                <dd className="font-mono font-bold text-emerald-900 mt-0.5 text-sm">{formatGHS(reviewItem.amount)}</dd>
+              </div>
+              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-amber-700">Network</dt>
+                <dd className="font-semibold text-slate-900 mt-0.5">{reviewItem.paymentMethod || 'MTN Mobile Money'}</dd>
+              </div>
+              <div className="rounded-xl border border-violet-200/80 bg-gradient-to-br from-[#F5F3FF] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-violet-700">Sender Number</dt>
+                <dd className="font-mono font-semibold text-slate-900 mt-0.5">{reviewItem.payerPhone || '—'}</dd>
+              </div>
+              <div className="rounded-xl border border-teal-200/80 bg-gradient-to-br from-[#F0FDFA] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-teal-700">Purpose</dt>
+                <dd className="font-medium text-slate-900 mt-0.5">{reviewItem.customPurpose || reviewItem.purpose}</dd>
+              </div>
+              <div className="rounded-xl border border-rose-200/80 bg-gradient-to-br from-[#FFF1F2] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-rose-700">Transaction Ref</dt>
+                <dd className="font-mono font-semibold text-slate-900 mt-0.5 break-all">{reviewItem.transactionRef}</dd>
+              </div>
+              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-blue-700">Payment Date</dt>
+                <dd className="font-mono font-medium text-slate-900 mt-0.5">{formatDateGH(reviewItem.paymentDate)}</dd>
+              </div>
+              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-3">
+                <dt className="text-[11px] uppercase tracking-wide font-semibold text-amber-700">Current Status</dt>
+                <dd className="mt-0.5"><TextStatus status={reviewItem.status} /></dd>
+              </div>
             </dl>
             {reviewItem.evidenceUrl && (
-              <div>
-                <div className="text-xs font-medium text-slate-700 mb-2">Uploaded Evidence</div>
-                <SafeImage src={reviewItem.evidenceUrl} alt="Payment proof" className="max-h-64 rounded-lg border border-slate-200 mx-auto object-contain" />
+              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#F4F8FF] to-white p-3">
+                <div className="text-xs font-semibold text-blue-800 mb-2">Uploaded Evidence</div>
+                <SafeImage src={reviewItem.evidenceUrl} alt="Payment proof" className="max-h-64 rounded-lg border border-blue-200/70 mx-auto object-contain" />
               </div>
             )}
             <div>

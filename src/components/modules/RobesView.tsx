@@ -162,31 +162,31 @@ export function RobesView() {
       ) : robes.length === 0 ? (
         <EmptyState title="No Robes Logged" description="Add choir robes to begin tracking issuance, returns, and repairs." />
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                  <th className="px-4 py-3 font-medium">Robe ID</th>
-                  <th className="px-4 py-3 font-medium">Type & Colour</th>
-                  <th className="px-4 py-3 font-medium">Size</th>
-                  <th className="px-4 py-3 font-medium">Condition</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Assigned Member</th>
-                  {isStaff && <th className="px-4 py-3 font-medium text-right">Action</th>}
+                <tr className="border-b border-blue-200/70 text-left text-xs">
+                  <th className="px-4 py-3 font-semibold">Robe ID</th>
+                  <th className="px-4 py-3 font-semibold">Type & Colour</th>
+                  <th className="px-4 py-3 font-semibold">Size</th>
+                  <th className="px-4 py-3 font-semibold">Condition</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Assigned Member</th>
+                  {isStaff && <th className="px-4 py-3 font-semibold text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {robes.map((r) => (
                   <tr key={r.id}>
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-slate-900">{r.robeId}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{r.type} · {r.colour}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{r.size}</td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-[#12326B]">{r.robeId}</td>
+                    <td className="px-4 py-3 text-xs text-slate-700">{r.type} · <span className="text-violet-700 font-medium">{r.colour}</span></td>
+                    <td className="px-4 py-3 font-mono text-xs font-semibold text-amber-800">{r.size}</td>
                     <td className="px-4 py-3"><TextStatus status={r.condition} /></td>
                     <td className="px-4 py-3"><TextStatus status={r.status} /></td>
-                    <td className="px-4 py-3 text-xs text-slate-600">
-                      {r.issuedToName ? `${r.issuedToName} (${r.issuedToId})` : '—'}
-                      {r.dueReturnDate && <div className="text-[11px] font-mono text-slate-400">Due {formatDateGH(r.dueReturnDate)}</div>}
+                    <td className="px-4 py-3 text-xs text-slate-700">
+                      {r.issuedToName ? <span className="font-medium text-emerald-800">{r.issuedToName} ({r.issuedToId})</span> : '—'}
+                      {r.dueReturnDate && <div className="text-[11px] font-mono text-amber-700">Due {formatDateGH(r.dueReturnDate)}</div>}
                     </td>
                     {isStaff && (
                       <td className="px-4 py-3 text-right">

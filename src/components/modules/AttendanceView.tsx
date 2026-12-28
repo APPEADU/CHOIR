@@ -463,19 +463,19 @@ export function AttendanceView() {
       </div>
 
       {/* Tabs */}
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/70 rounded-xl shadow-sm">
         {isStaff && (
-          <button onClick={() => setTab('record')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'record' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+          <button onClick={() => setTab('record')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'record' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
             Mark Attendance
           </button>
         )}
-        <button onClick={() => setTab('my')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'my' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button onClick={() => setTab('my')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'my' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           {isStaff ? 'All Records' : 'My Attendance'}
         </button>
-        <button onClick={() => setTab('rehearsals')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'rehearsals' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button onClick={() => setTab('rehearsals')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'rehearsals' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           Rehearsal Schedule
         </button>
-        <button onClick={() => setTab('requests')} className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${tab === 'requests' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+        <button onClick={() => setTab('requests')} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${tab === 'requests' ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
           Correction Requests ({requests.filter((r) => r.requestStatus === 'Pending').length})
         </button>
       </div>
@@ -483,7 +483,7 @@ export function AttendanceView() {
       {loading ? (
         <div className="h-56 bg-slate-200 rounded-xl animate-pulse" />
       ) : tab === 'record' && isStaff ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
+        <div className="bg-gradient-to-br from-[#F4F8FF] via-white to-[#FBF8EE] border border-blue-200/80 rounded-2xl p-5 space-y-5 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex-1 max-w-md">
               <label className={labelClass}>Select Rehearsal / Programme</label>
@@ -576,17 +576,17 @@ export function AttendanceView() {
         records.length === 0 ? (
           <EmptyState title="No Attendance Records Yet" description="Attendance recorded by the Choir Secretary will appear here automatically." />
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                    <th className="px-4 py-3 font-medium">Date</th>
-                    <th className="px-4 py-3 font-medium">Activity</th>
-                    {isStaff && <th className="px-4 py-3 font-medium">Member</th>}
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Notes</th>
-                    {!isStaff && <th className="px-4 py-3 font-medium text-right">Action</th>}
+                  <tr className="border-b border-blue-200/70 text-left text-xs">
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Activity</th>
+                    {isStaff && <th className="px-4 py-3 font-semibold">Member</th>}
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Notes</th>
+                    {!isStaff && <th className="px-4 py-3 font-semibold text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -637,18 +637,30 @@ export function AttendanceView() {
               />
             </div>
             <div className="grid md:grid-cols-2 gap-4">
-              {rehearsals.map((r) => (
-                <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 shadow-sm">
-                  <div className="flex items-center justify-between text-xs text-slate-500">
-                    <span className="font-mono">{formatDateGH(r.date)} · {r.startTime}–{r.endTime}</span>
-                    <TextStatus status={r.status} />
+              {rehearsals.map((r, idx) => {
+                const themes = [
+                  { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+                  { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+                  { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+                  { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+                ];
+                const t = themes[idx % themes.length];
+                return (
+                  <div key={r.id} className={`bg-gradient-to-br ${t.surface} border rounded-xl overflow-hidden shadow-sm`}>
+                    <div className={`h-1.5 bg-gradient-to-r ${t.bar}`} />
+                    <div className="p-5 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className={`font-mono font-semibold ${t.accent}`}>{formatDateGH(r.date)} · {r.startTime}–{r.endTime}</span>
+                        <TextStatus status={r.status} />
+                      </div>
+                      <h3 className="text-lg font-serif font-semibold text-slate-900">{r.title}</h3>
+                      <div className="text-xs text-slate-700">Venue: <span className="font-medium">{r.venue}</span>{r.director ? ` · Director: ${r.director}` : ''}</div>
+                      {(r.songs || []).length > 0 && <div className={`text-xs ${t.accent} font-medium`}>Practice songs: {(r.songs || []).join(', ')}</div>}
+                      {r.instructions && <p className="text-xs text-slate-600 pt-1">{r.instructions}</p>}
+                    </div>
                   </div>
-                  <h3 className="text-lg font-serif font-semibold text-slate-900">{r.title}</h3>
-                  <div className="text-xs text-slate-600">Venue: {r.venue}{r.director ? ` · Director: ${r.director}` : ''}</div>
-                  {(r.songs || []).length > 0 && <div className="text-xs text-[#1D4ED8] font-medium">Practice songs: {(r.songs || []).join(', ')}</div>}
-                  {r.instructions && <p className="text-xs text-slate-600 pt-1">{r.instructions}</p>}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )
@@ -657,29 +669,36 @@ export function AttendanceView() {
           <EmptyState title="No Correction Requests" description="Members can request attendance clarifications from their personal attendance list." />
         ) : (
           <div className="space-y-3">
-            {requests.map((req) => (
-              <div key={req.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-500">
-                    {req.memberName} ({req.membershipId}) · {formatDateGH(req.eventDate)} · <TextStatus status={req.requestStatus} />
+            {requests.map((req, idx) => {
+              const reqThemes = [
+                'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80',
+                'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80',
+                'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80',
+              ];
+              return (
+                <div key={req.id} className={`bg-gradient-to-r ${reqThemes[idx % reqThemes.length]} border rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm`}>
+                  <div className="space-y-1">
+                    <div className="text-xs text-slate-600">
+                      <span className="font-semibold text-[#12326B]">{req.memberName}</span> ({req.membershipId}) · {formatDateGH(req.eventDate)} · <TextStatus status={req.requestStatus} />
+                    </div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {req.eventTitle}: <span className="text-slate-600">{req.currentStatus}</span> → <span className="text-blue-700">{req.requestedStatus}</span>
+                    </div>
+                    <p className="text-xs text-slate-600">{req.reason}</p>
                   </div>
-                  <div className="text-sm font-semibold text-slate-900">
-                    {req.eventTitle}: {req.currentStatus} → <span className="text-[#122B56]">{req.requestedStatus}</span>
-                  </div>
-                  <p className="text-xs text-slate-600">{req.reason}</p>
+                  {isStaff && req.requestStatus === 'Pending' && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <PrimaryButton onClick={() => handleResolveRequest(req, 'Approved')}>
+                        <Check className="w-3.5 h-3.5" /> Approve
+                      </PrimaryButton>
+                      <SecondaryButton onClick={() => handleResolveRequest(req, 'Declined')}>
+                        <X className="w-3.5 h-3.5" /> Decline
+                      </SecondaryButton>
+                    </div>
+                  )}
                 </div>
-                {isStaff && req.requestStatus === 'Pending' && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <PrimaryButton onClick={() => handleResolveRequest(req, 'Approved')}>
-                      <Check className="w-3.5 h-3.5" /> Approve
-                    </PrimaryButton>
-                    <SecondaryButton onClick={() => handleResolveRequest(req, 'Declined')}>
-                      <X className="w-3.5 h-3.5" /> Decline
-                    </SecondaryButton>
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )
       )}
@@ -716,8 +735,8 @@ export function AttendanceView() {
       <Modal open={Boolean(reqTarget)} onClose={() => setReqTarget(null)} title="Request Attendance Correction" maxWidth="max-w-md">
         {reqTarget && (
           <form onSubmit={submitCorrection} className="space-y-4">
-            <div className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3">
-              <strong>{reqTarget.eventTitle}</strong> ({formatDateGH(reqTarget.eventDate)}) · Current status: <strong>{reqTarget.status}</strong>
+            <div className="text-xs text-blue-900 bg-gradient-to-r from-[#EFF6FF] to-[#FFFBEB] border border-blue-200/80 rounded-xl p-3.5">
+              <strong className="text-[#12326B]">{reqTarget.eventTitle}</strong> ({formatDateGH(reqTarget.eventDate)}) · Current status: <strong className="text-amber-800">{reqTarget.status}</strong>
             </div>
             <div>
               <label className={labelClass}>Requested Status</label>

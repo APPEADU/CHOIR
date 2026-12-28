@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDocs, limit, query, setDoc, where } from 'firebase/firestore';
-import { Plus, Edit2, Trash2, Upload, X } from 'lucide-react';
+import { Plus, Edit2, Trash2, Upload, X, Eye, Award, CalendarDays } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { ROLE_GROUPS } from '../../lib/constants';
@@ -38,6 +38,51 @@ interface ExistingPhotoOption {
   photoUrl: string;
 }
 
+const LEADER_THEMES = [
+  {
+    surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80',
+    bar: 'bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]',
+    ring: 'ring-2 ring-blue-300',
+    roleText: 'text-blue-700',
+    termBg: 'text-blue-800',
+  },
+  {
+    surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80',
+    bar: 'bg-gradient-to-r from-[#B4842E] to-[#F59E0B]',
+    ring: 'ring-2 ring-amber-300',
+    roleText: 'text-amber-700',
+    termBg: 'text-amber-800',
+  },
+  {
+    surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80',
+    bar: 'bg-gradient-to-r from-[#059669] to-[#10B981]',
+    ring: 'ring-2 ring-emerald-300',
+    roleText: 'text-emerald-700',
+    termBg: 'text-emerald-800',
+  },
+  {
+    surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80',
+    bar: 'bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]',
+    ring: 'ring-2 ring-violet-300',
+    roleText: 'text-violet-700',
+    termBg: 'text-violet-800',
+  },
+  {
+    surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80',
+    bar: 'bg-gradient-to-r from-[#0F766E] to-[#14B8A6]',
+    ring: 'ring-2 ring-teal-300',
+    roleText: 'text-teal-700',
+    termBg: 'text-teal-800',
+  },
+  {
+    surface: 'from-[#FFF1F2] via-[#FFF8F9] to-white border-rose-200/80',
+    bar: 'bg-gradient-to-r from-[#BE123C] to-[#FB7185]',
+    ring: 'ring-2 ring-rose-300',
+    roleText: 'text-rose-700',
+    termBg: 'text-rose-800',
+  },
+];
+
 export function LeadershipView() {
   const { userAccount, linkedMember, notify } = useApp();
   const isAdmin = userAccount?.role === 'System Administrator';
@@ -51,6 +96,7 @@ export function LeadershipView() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<LeadershipAppointment, 'id'>>(BLANK);
   const [photoSourceNote, setPhotoSourceNote] = useState('');
+  const [viewLeader, setViewLeader] = useState<LeadershipAppointment | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -238,13 +284,15 @@ export function LeadershipView() {
         }
       />
 
-      <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+      <div className="inline-flex items-center gap-1 p-1 bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/70 rounded-xl shadow-sm">
         {(['Current', 'Historical'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-              tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+            className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+              tab === t
+                ? 'bg-gradient-to-r from-[#12326B] to-[#2563EB] text-white shadow-sm'
+                : 'text-[#1E3A6E] hover:bg-white/70'
             }`}
           >
             {t === 'Current' ? 'Current Executives' : 'Historical Archive'}
@@ -261,60 +309,85 @@ export function LeadershipView() {
         />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map((item) => {
+          {filtered.map((item, idx) => {
+            const theme = LEADER_THEMES[idx % LEADER_THEMES.length];
             const displayPhoto = resolveOfficerPhoto(item).url;
             return (
-              <div key={item.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-14 h-14 rounded-full overflow-hidden border border-slate-200 shrink-0">
+              <div
+                key={item.id}
+                className={`relative overflow-hidden bg-gradient-to-br ${theme.surface} border rounded-2xl p-5 flex flex-col shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md`}
+              >
+                <div className={`absolute inset-x-0 top-0 h-1.5 ${theme.bar}`} />
+                <div className="flex items-start justify-between gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setViewLeader(item)}
+                    className="flex items-center gap-3.5 text-left cursor-pointer group min-w-0"
+                  >
+                    <div className={`w-14 h-14 rounded-full overflow-hidden shrink-0 ${theme.ring}`}>
                       <SafeImage src={displayPhoto} alt={item.officerName} fallbackText={item.officerName} className="w-full h-full object-cover" />
                     </div>
-                    <div>
-                      <div className="text-xs font-medium text-[#B4842E]">{item.position}</div>
-                      <h3 className="text-base font-semibold text-slate-900">{item.officerName}</h3>
-                      <div className="text-xs text-slate-500 mt-0.5">{item.committee || 'Executive'}</div>
+                    <div className="min-w-0">
+                      <div className={`text-xs font-semibold truncate ${theme.roleText}`}>{item.position}</div>
+                      <h3 className="text-base font-serif font-semibold text-slate-900 group-hover:text-[#1D4ED8] transition-colors truncate">
+                        {item.officerName}
+                      </h3>
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">{item.committee || 'Executive'}</div>
                     </div>
-                  </div>
+                  </button>
                   <TextStatus status={item.status} />
                 </div>
                 {item.responsibilities && (
-                  <p className="text-xs text-slate-600 leading-relaxed mt-4 flex-1">{item.responsibilities}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed mt-4 flex-1 line-clamp-3">{item.responsibilities}</p>
                 )}
-                <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-100 text-xs text-slate-500">
-                  <span className="font-mono">
+                <div className="flex items-center justify-between pt-4 mt-4 border-t border-slate-200/70 text-xs">
+                  <span className={`font-mono font-medium ${theme.termBg}`}>
                     {formatDateGH(item.termStart)} – {item.termEnd ? formatDateGH(item.termEnd) : 'Present'}
                   </span>
-                  {isAdmin && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={() => {
-                          setEditingId(item.id);
-                          const existing = resolveOfficerPhoto(item);
-                          setForm({
-                            position: item.position,
-                            officerName: item.officerName,
-                            membershipId: item.membershipId || '',
-                            photoUrl: item.photoUrl || existing.url || '',
-                            appointmentDate: item.appointmentDate || '',
-                            termStart: item.termStart,
-                            termEnd: item.termEnd || '',
-                            status: item.status,
-                            responsibilities: item.responsibilities || '',
-                            committee: item.committee || '',
-                          });
-                          setPhotoSourceNote(item.photoUrl ? '' : existing.source);
-                          setModalOpen(true);
-                        }}
-                        className="p-1 text-slate-500 hover:text-slate-900 cursor-pointer"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button onClick={() => handleDelete(item)} className="p-1 text-red-500 hover:text-red-700 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={() => setViewLeader(item)}
+                      className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 cursor-pointer transition-colors"
+                      title="View executive profile"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    {isAdmin && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setEditingId(item.id);
+                            const existing = resolveOfficerPhoto(item);
+                            setForm({
+                              position: item.position,
+                              officerName: item.officerName,
+                              membershipId: item.membershipId || '',
+                              photoUrl: item.photoUrl || existing.url || '',
+                              appointmentDate: item.appointmentDate || '',
+                              termStart: item.termStart,
+                              termEnd: item.termEnd || '',
+                              status: item.status,
+                              responsibilities: item.responsibilities || '',
+                              committee: item.committee || '',
+                            });
+                            setPhotoSourceNote(item.photoUrl ? '' : existing.source);
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 cursor-pointer transition-colors"
+                          title="Edit appointment"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(item)}
+                          className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer transition-colors"
+                          title="Delete appointment"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -324,14 +397,14 @@ export function LeadershipView() {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editingId ? 'Edit Appointment' : 'Record Leadership Appointment'}>
         <form onSubmit={handleSave} className="space-y-4">
-          <div className="flex flex-wrap items-center gap-4 pb-3 border-b border-slate-100">
-            <div className="w-16 h-16 rounded-full overflow-hidden border border-slate-200 shrink-0">
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-[#FBF7EE] to-[#ECFDF5] p-4">
+            <div className="w-16 h-16 rounded-full overflow-hidden ring-2 ring-[#E5B85C]/70 shrink-0">
               <SafeImage src={formResolvedPhoto.url} alt="Officer" fallbackText={form.officerName} className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-[200px] space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
-                  <Upload className="w-3.5 h-3.5" /> Upload Portrait
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-semibold bg-white text-[#12326B] border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-50 shadow-sm">
+                  <Upload className="w-3.5 h-3.5 text-[#1D4ED8]" /> Upload Portrait
                   <input type="file" accept="image/*" className="hidden" onChange={handlePhoto} />
                 </label>
                 {form.photoUrl && (
@@ -446,6 +519,69 @@ export function LeadershipView() {
             <PrimaryButton type="submit">Save Appointment</PrimaryButton>
           </div>
         </form>
+      </Modal>
+
+      {/* Executive Profile Detail Modal */}
+      <Modal open={Boolean(viewLeader)} onClose={() => setViewLeader(null)} title="Executive Profile" maxWidth="max-w-xl">
+        {viewLeader && (
+          <div className="space-y-5">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B1E45] via-[#163A76] to-[#1D4E89] p-5 text-white shadow-md">
+              <div aria-hidden="true" className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-[#E5B85C]/25 blur-2xl" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-[#E5B85C] via-[#FDE68A] to-[#34D399]" />
+              <div className="relative flex items-center gap-4">
+                <div className="w-20 h-20 rounded-full overflow-hidden ring-2 ring-[#F3D78B]/80 shadow-md shrink-0 bg-white/10">
+                  <SafeImage
+                    src={resolveOfficerPhoto(viewLeader).url}
+                    alt={viewLeader.officerName}
+                    fallbackText={viewLeader.officerName}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#F3D78B] flex items-center gap-1.5">
+                    <Award className="w-3.5 h-3.5" />
+                    {viewLeader.position}
+                  </div>
+                  <h3 className="text-2xl font-serif font-semibold text-white truncate mt-0.5">{viewLeader.officerName}</h3>
+                  <div className="text-xs text-blue-100 mt-1 flex flex-wrap items-center gap-x-2">
+                    <span>{viewLeader.committee || 'Executive Committee'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-emerald-300">{viewLeader.status}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <dl className="grid sm:grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-3.5">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">Position / Office</dt>
+                <dd className="text-slate-900 font-medium mt-1">{viewLeader.position}</dd>
+              </div>
+              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-3.5">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Membership ID</dt>
+                <dd className="text-slate-900 font-mono font-medium mt-1">{viewLeader.membershipId || '—'}</dd>
+              </div>
+              <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-3.5">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Committee</dt>
+                <dd className="text-slate-900 font-medium mt-1">{viewLeader.committee || 'Executive Committee'}</dd>
+              </div>
+              <div className="rounded-xl border border-violet-200/80 bg-gradient-to-br from-[#F5F3FF] to-white p-3.5">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-violet-700 flex items-center gap-1">
+                  <CalendarDays className="w-3 h-3" /> Tenure Period
+                </dt>
+                <dd className="text-slate-900 font-mono text-xs font-medium mt-1">
+                  {formatDateGH(viewLeader.termStart)} – {viewLeader.termEnd ? formatDateGH(viewLeader.termEnd) : 'Present'}
+                </dd>
+              </div>
+              <div className="sm:col-span-2 rounded-xl border border-teal-200/80 bg-gradient-to-br from-[#F0FDFA] to-white p-3.5">
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-teal-700">Responsibilities & Duties</dt>
+                <dd className="text-slate-800 leading-relaxed mt-1">
+                  {viewLeader.responsibilities || 'No specific responsibilities recorded yet.'}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        )}
       </Modal>
     </div>
   );

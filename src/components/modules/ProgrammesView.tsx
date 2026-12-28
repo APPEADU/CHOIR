@@ -148,11 +148,11 @@ export function ProgrammesView() {
         subtitle="Manage Sabbath ministrations, concerts, anniversaries, outreach events, assigned songs, and member confirmations."
         actions={
           <>
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
-              <button onClick={() => setViewMode('list')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${viewMode === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+            <div className="inline-flex items-center gap-1 p-1 bg-white/15 border border-white/25 rounded-xl backdrop-blur-sm">
+              <button onClick={() => setViewMode('list')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${viewMode === 'list' ? 'bg-white text-[#12326B] shadow-sm' : 'text-blue-50 hover:bg-white/15'}`}>
                 <List className="w-3.5 h-3.5" /> List
               </button>
-              <button onClick={() => setViewMode('calendar')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${viewMode === 'calendar' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+              <button onClick={() => setViewMode('calendar')} className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${viewMode === 'calendar' ? 'bg-white text-[#12326B] shadow-sm' : 'text-blue-50 hover:bg-white/15'}`}>
                 <CalendarIcon className="w-3.5 h-3.5" /> Calendar
               </button>
             </div>
@@ -169,15 +169,15 @@ export function ProgrammesView() {
       {loading ? (
         <div className="h-64 bg-slate-200 rounded-xl animate-pulse" />
       ) : viewMode === 'calendar' ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-5">
+        <div className="bg-gradient-to-br from-[#F4F8FF] via-white to-[#FBF8EE] border border-blue-200/80 rounded-2xl p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <SecondaryButton onClick={() => shiftMonth(-1)}>Previous</SecondaryButton>
-            <h3 className="text-xl font-serif font-semibold text-slate-900">{monthLabel}</h3>
+            <h3 className="text-xl font-serif font-semibold text-[#12326B]">{monthLabel}</h3>
             <SecondaryButton onClick={() => shiftMonth(1)}>Next</SecondaryButton>
           </div>
-          <div className="grid grid-cols-7 gap-px bg-slate-200 border border-slate-200 rounded-lg overflow-hidden">
+          <div className="grid grid-cols-7 gap-px bg-blue-200/70 border border-blue-200/80 rounded-xl overflow-hidden">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} className="bg-slate-50 px-2 py-2 text-[11px] font-medium text-slate-600 text-center">
+              <div key={d} className="bg-gradient-to-b from-[#E6EEFC] to-[#F3F7FE] px-2 py-2 text-[11px] font-semibold text-[#12326B] text-center">
                 {d}
               </div>
             ))}
@@ -209,58 +209,71 @@ export function ProgrammesView() {
         />
       ) : (
         <div className="space-y-4">
-          {programmes.map((p) => {
+          {programmes.map((p, idx) => {
             const confirmed = (p.confirmedMemberIds || []).includes(myKey);
+            const progThemes = [
+              { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+              { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+              { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+              { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+            ];
+            const t = progThemes[idx % progThemes.length];
             return (
-              <div key={p.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                <div className="space-y-1.5 flex-1">
-                  <div className="text-xs text-slate-500">
-                    {p.category} · <span className="font-mono">{formatDateGH(p.date)}</span>
-                    {p.startTime ? ` · ${p.startTime}–${p.endTime || ''}` : ''} · <TextStatus status={p.status} />
-                  </div>
-                  <h3 className="text-xl font-serif font-semibold text-slate-900">{p.title}</h3>
-                  {p.description && <p className="text-sm text-slate-600 max-w-3xl">{p.description}</p>}
-                  <div className="text-xs text-slate-500 pt-1">
-                    Venue: {p.venue}
-                    {p.dressCode ? ` · Attire: ${p.dressCode}` : ''}
-                    {p.organisingCommittee ? ` · Committee: ${p.organisingCommittee}` : ''}
-                    {canManage && p.budget ? ` · Budget: ${formatGHS(p.budget)}` : ''}
-                  </div>
-                  {(p.assignedSongs || []).length > 0 && (
-                    <div className="text-xs text-[#122B56] pt-1">
-                      Assigned songs: {(p.assignedSongs || []).join(', ')}
+              <div key={p.id} className={`bg-gradient-to-br ${t.surface} border rounded-xl overflow-hidden shadow-sm`}>
+                <div className={`h-1.5 bg-gradient-to-r ${t.bar}`} />
+                <div className="p-5 flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="text-xs text-slate-600">
+                      <span className={`font-semibold ${t.accent}`}>{p.category}</span> · <span className="font-mono font-medium">{formatDateGH(p.date)}</span>
+                      {p.startTime ? ` · ${p.startTime}–${p.endTime || ''}` : ''} · <TextStatus status={p.status} />
                     </div>
-                  )}
-                </div>
-                <div className="flex items-center flex-wrap gap-2 shrink-0">
-                  {p.status === 'Upcoming' && (
-                    <button
-                      onClick={() => toggleConfirm(p)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
-                        confirmed
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                          : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      {confirmed ? 'Confirmed' : 'Confirm Attendance'}
-                    </button>
-                  )}
-                  {canManage && (
-                    <>
-                      <SecondaryButton onClick={() => {
-                        setEditingId(p.id);
-                        setForm({ title: p.title, category: p.category, date: p.date, startTime: p.startTime || '', endTime: p.endTime || '', venue: p.venue, description: p.description || '', dressCode: p.dressCode || '', organisingCommittee: p.organisingCommittee || '', budget: p.budget || 0, status: p.status, assignedSongs: p.assignedSongs || [], confirmedMemberIds: p.confirmedMemberIds || [], isPublic: p.isPublic ?? true });
-                        setSongsText((p.assignedSongs || []).join(', '));
-                        setModalOpen(true);
-                      }}>
-                        <Edit2 className="w-3.5 h-3.5" /> Edit
-                      </SecondaryButton>
-                      <button onClick={() => handleDelete(p)} className="p-2 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer">
-                        <Trash2 className="w-3.5 h-3.5" />
+                    <h3 className="text-xl font-serif font-semibold text-slate-900">{p.title}</h3>
+                    {p.description && <p className="text-sm text-slate-600 max-w-3xl">{p.description}</p>}
+                    <div className="text-xs text-slate-600 pt-1">
+                      Venue: <span className="font-medium text-slate-800">{p.venue}</span>
+                      {p.dressCode ? ` · Attire: ${p.dressCode}` : ''}
+                      {p.organisingCommittee ? ` · Committee: ${p.organisingCommittee}` : ''}
+                      {canManage && p.budget ? ` · Budget: ${formatGHS(p.budget)}` : ''}
+                    </div>
+                    {(p.assignedSongs || []).length > 0 && (
+                      <div className={`text-xs font-medium ${t.accent} pt-1`}>
+                        Assigned songs: {(p.assignedSongs || []).join(', ')}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center flex-wrap gap-2 shrink-0">
+                    {p.status === 'Upcoming' && (
+                      <button
+                        onClick={() => toggleConfirm(p)}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                          confirmed
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                            : 'bg-white border-blue-200 text-blue-800 hover:bg-blue-50'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        {confirmed ? 'Confirmed' : 'Confirm Attendance'}
                       </button>
-                    </>
-                  )}
+                    )}
+                    {canManage && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setEditingId(p.id);
+                            setForm({ title: p.title, category: p.category, date: p.date, startTime: p.startTime || '', endTime: p.endTime || '', venue: p.venue, description: p.description || '', dressCode: p.dressCode || '', organisingCommittee: p.organisingCommittee || '', budget: p.budget || 0, status: p.status, assignedSongs: p.assignedSongs || [], confirmedMemberIds: p.confirmedMemberIds || [], isPublic: p.isPublic ?? true });
+                            setSongsText((p.assignedSongs || []).join(', '));
+                            setModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" /> Edit
+                        </button>
+                        <button onClick={() => handleDelete(p)} className="p-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 cursor-pointer" title="Delete programme">
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             );

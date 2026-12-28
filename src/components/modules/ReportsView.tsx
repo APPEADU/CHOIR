@@ -72,9 +72,9 @@ export function ReportsView() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="bg-gradient-to-br from-[#EFF6FF] via-white to-[#F4F8FF] border border-blue-200/80 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-semibold text-slate-900">Membership by Voice & Status</h3>
+                <h3 className="text-base font-semibold text-[#12326B]">Membership by Voice & Status</h3>
                 <ExportMenu
                   label="Export"
                   onExcel={() => exportToExcel('AESDAC_Voice_Report', 'Voice', voiceBreakdown)}
@@ -85,20 +85,20 @@ export function ReportsView() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={voiceBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="voice" tick={{ fontSize: 12 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DBEAFE" />
+                    <XAxis dataKey="voice" tick={{ fontSize: 12, fill: '#1E3A8A' }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="active" name="Active" fill="#122B56" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="inactive" name="Inactive" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="active" name="Active" fill="#1D4ED8" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="inactive" name="Inactive" fill="#93C5FD" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="bg-gradient-to-br from-[#FFFBEB] via-white to-[#FBF8EE] border border-amber-200/80 rounded-2xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-semibold text-slate-900">Attendance Status Summary</h3>
+                <h3 className="text-base font-semibold text-amber-900">Attendance Status Summary</h3>
                 <ExportMenu
                   label="Export"
                   onExcel={() => exportToExcel('AESDAC_Attendance_Summary', 'Summary', attBreakdown)}
@@ -109,11 +109,11 @@ export function ReportsView() {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={attBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="status" tick={{ fontSize: 12 }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#FEF3C7" />
+                    <XAxis dataKey="status" tick={{ fontSize: 12, fill: '#92400E' }} />
                     <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                     <Tooltip />
-                    <Bar dataKey="count" fill="#B4842E" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" fill="#D97706" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -121,11 +121,12 @@ export function ReportsView() {
           </div>
 
           {/* Exportable Report Catalogue */}
-          <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+          <div className="bg-gradient-to-br from-white via-[#F9FBFF] to-[#FBF8EE] border border-blue-200/80 rounded-2xl divide-y divide-blue-100 shadow-sm">
             {[
               {
                 title: 'Complete Membership Register',
                 desc: `${members.length} member records including voice parts, gender, contacts, and status.`,
+                titleColor: 'text-blue-800',
                 excel: () => exportToExcel('AESDAC_Members_Full', 'Members', members.map((m) => ({ ID: m.membershipId, Name: m.fullName, Gender: m.gender, Voice: m.voiceCategory, Status: m.status, Joined: formatDateGH(m.dateJoined) }))),
                 csv: () => exportToCSV('AESDAC_Members_Full', members.map((m) => ({ ID: m.membershipId, Name: m.fullName, Gender: m.gender, Voice: m.voiceCategory, Status: m.status }))),
                 pdf: () => exportToPDF('AESDAC_Members_Full', 'Membership Register', `${members.length} members`, ['ID', 'Name', 'Gender', 'Voice', 'Status'], members.map((m) => [m.membershipId, m.fullName, m.gender, m.voiceCategory, m.status])),
@@ -133,6 +134,7 @@ export function ReportsView() {
               {
                 title: 'Income & Expenditure Statement',
                 desc: `Income ${formatGHS(totalInc)} · Expenditure ${formatGHS(totalExp)} · Balance ${formatGHS(totalInc - totalExp)}.`,
+                titleColor: 'text-emerald-800',
                 excel: () => exportToExcel('AESDAC_Finance_Report', 'Ledger', [...income, ...expenses].map((t) => ({ Date: formatDateGH(t.date), Type: t.type, Category: t.category, Description: t.description, Amount: t.amount }))),
                 csv: () => exportToCSV('AESDAC_Finance_Report', [...income, ...expenses].map((t) => ({ Date: formatDateGH(t.date), Type: t.type, Category: t.category, Description: t.description, Amount: t.amount }))),
                 pdf: () => exportToPDF('AESDAC_Finance_Report', 'Income & Expenditure Report', `Balance ${formatGHS(totalInc - totalExp)}`, ['Date', 'Type', 'Category', 'Description', 'GHS'], [...income, ...expenses].map((t) => [formatDateGH(t.date), t.type.toUpperCase(), t.category, t.description, t.amount.toFixed(2)])),
@@ -140,15 +142,16 @@ export function ReportsView() {
               {
                 title: 'Choir Robe Inventory Report',
                 desc: `${robes.length} robes tracked across available, issued, and maintenance states.`,
+                titleColor: 'text-violet-800',
                 excel: () => exportToExcel('AESDAC_Robes_Report', 'Robes', robes.map((r) => ({ RobeID: r.robeId, Type: r.type, Size: r.size, Condition: r.condition, Status: r.status, IssuedTo: r.issuedToName || '' }))),
                 csv: () => exportToCSV('AESDAC_Robes_Report', robes.map((r) => ({ RobeID: r.robeId, Type: r.type, Size: r.size, Condition: r.condition, Status: r.status, IssuedTo: r.issuedToName || '' }))),
                 pdf: () => exportToPDF('AESDAC_Robes_Report', 'Choir Robe Inventory', `${robes.length} items`, ['Robe ID', 'Type', 'Size', 'Condition', 'Status', 'Issued To'], robes.map((r) => [r.robeId, r.type, r.size, r.condition, r.status, r.issuedToName || '—'])),
               },
             ].map((rep) => (
-              <div key={rep.title} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div key={rep.title} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-blue-50/40 transition-colors">
                 <div>
-                  <div className="text-sm font-semibold text-slate-900">{rep.title}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{rep.desc}</div>
+                  <div className={`text-sm font-semibold ${rep.titleColor}`}>{rep.title}</div>
+                  <div className="text-xs text-slate-600 mt-0.5">{rep.desc}</div>
                 </div>
                 <ExportMenu label="Download Report" onExcel={rep.excel} onCSV={rep.csv} onPDF={rep.pdf} />
               </div>

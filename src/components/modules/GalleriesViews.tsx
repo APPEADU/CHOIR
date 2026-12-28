@@ -39,9 +39,9 @@ export function MembersGalleryView() {
         title="Members’ Photo Gallery"
         subtitle="Automatically synchronized with the Membership Register. Only consenting members are displayed."
       />
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row gap-3">
+      <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-sm">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+          <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by member name or ID..." className={`${inputClass} pl-9`} />
         </div>
         <select value={voice} onChange={(e) => setVoice(e.target.value)} className={`${inputClass} sm:w-44`}>
@@ -56,17 +56,27 @@ export function MembersGalleryView() {
         <EmptyState title="No Member Photos Found" description="Update member profile photographs inside the Membership Register to display them here." />
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
-          {filtered.map((m) => (
-            <div key={m.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="aspect-square bg-slate-100">
-                <SafeImage src={m.photoUrl} alt={m.fullName} fallbackText={m.fullName} className="w-full h-full object-cover" />
+          {filtered.map((m) => {
+            const voiceStyle =
+              m.voiceCategory === 'Soprano'
+                ? 'border-blue-200/80 from-[#EFF6FF] to-white text-blue-700'
+                : m.voiceCategory === 'Alto'
+                ? 'border-emerald-200/80 from-[#ECFDF5] to-white text-emerald-700'
+                : m.voiceCategory === 'Tenor'
+                ? 'border-amber-200/80 from-[#FFFBEB] to-white text-amber-700'
+                : 'border-violet-200/80 from-[#F5F3FF] to-white text-violet-700';
+            return (
+              <div key={m.id} className={`bg-gradient-to-b ${voiceStyle} border rounded-xl overflow-hidden shadow-sm`}>
+                <div className="aspect-square bg-slate-100">
+                  <SafeImage src={m.photoUrl} alt={m.fullName} fallbackText={m.fullName} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-3.5">
+                  <div className="text-sm font-semibold text-slate-900 truncate">{m.fullName}</div>
+                  <div className="text-xs font-semibold mt-0.5">{m.voiceCategory} · <span className="font-mono text-slate-600">{m.membershipId}</span></div>
+                </div>
               </div>
-              <div className="p-3.5">
-                <div className="text-sm font-semibold text-slate-900 truncate">{m.fullName}</div>
-                <div className="text-xs text-slate-500 mt-0.5">{m.voiceCategory} · <span className="font-mono">{m.membershipId}</span></div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -155,9 +165,9 @@ export function EventsGalleryView() {
         subtitle="Photographs and videos from Sabbath worship, concerts, festivals, outreach, and choir anniversaries."
         actions={
           <>
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+            <div className="inline-flex items-center gap-1 p-1 bg-white/15 border border-white/25 rounded-xl backdrop-blur-sm">
               {(['all', 'photo', 'video'] as const).map((t) => (
-                <button key={t} onClick={() => setFilterType(t)} className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize cursor-pointer ${filterType === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>{t === 'all' ? 'All Media' : `${t}s`}</button>
+                <button key={t} onClick={() => setFilterType(t)} className={`px-3 py-1.5 text-xs font-semibold rounded-lg capitalize cursor-pointer transition-colors ${filterType === t ? 'bg-white text-[#12326B] shadow-sm' : 'text-blue-50 hover:bg-white/15'}`}>{t === 'all' ? 'All Media' : `${t}s`}</button>
               ))}
             </div>
             {isStaff && <PrimaryButton onClick={() => setModalOpen(true)}><Plus className="w-3.5 h-3.5" /> Add Media</PrimaryButton>}
@@ -170,12 +180,12 @@ export function EventsGalleryView() {
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((item, idx) => (
-            <div key={item.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden group">
+            <div key={item.id} className="bg-gradient-to-b from-white to-[#F4F8FF] border border-blue-200/80 rounded-xl overflow-hidden shadow-sm group">
               <button onClick={() => setLightboxIdx(idx)} className="w-full block aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer">
                 {item.type === 'video' ? (
-                  <div className="w-full h-full bg-[#0A1833] flex flex-col items-center justify-center text-white">
-                    <Play className="w-10 h-10 text-[#EBDCB8] mb-2" />
-                    <span className="text-xs">Play Recording</span>
+                  <div className="w-full h-full bg-gradient-to-br from-[#0A1833] via-[#12326B] to-[#1D4ED8] flex flex-col items-center justify-center text-white">
+                    <Play className="w-10 h-10 text-[#FDE68A] mb-2" />
+                    <span className="text-xs font-semibold">Play Recording</span>
                   </div>
                 ) : (
                   <SafeImage src={item.url} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -183,12 +193,12 @@ export function EventsGalleryView() {
               </button>
               <div className="p-4 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-xs text-slate-500">{formatDateGH(item.date)} {item.venue ? `· ${item.venue}` : ''}</div>
+                  <div className="text-xs font-medium text-blue-700">{formatDateGH(item.date)} {item.venue ? `· ${item.venue}` : ''}</div>
                   <div className="text-sm font-semibold text-slate-900 mt-0.5 truncate">{item.title}</div>
                   {item.caption && <p className="text-xs text-slate-600 mt-1 line-clamp-2">{item.caption}</p>}
                 </div>
                 {isStaff && (
-                  <button onClick={() => handleDelete(item)} className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
+                  <button onClick={() => handleDelete(item)} className="p-1 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-3.5 h-3.5" /></button>
                 )}
               </div>
             </div>
@@ -305,22 +315,29 @@ export function ArchivesView() {
         <EmptyState title="No Archival Items Yet" description="Preserve the heritage of Ashongman Estate SDA Church Choir chronologically here." />
       ) : (
         <div className="space-y-6">
-          {items.map((item) => (
-            <div key={item.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden grid md:grid-cols-12 items-stretch">
-              {item.imageUrl && (
-                <div className="md:col-span-4 bg-slate-100 min-h-[190px]">
-                  <SafeImage src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+          {items.map((item, idx) => {
+            const themes = [
+              'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80',
+              'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80',
+              'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80',
+            ];
+            return (
+              <div key={item.id} className={`bg-gradient-to-br ${themes[idx % themes.length]} border rounded-xl overflow-hidden shadow-sm grid md:grid-cols-12 items-stretch`}>
+                {item.imageUrl && (
+                  <div className="md:col-span-4 bg-slate-100 min-h-[190px]">
+                    <SafeImage src={item.imageUrl} alt={item.title} className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className={`${item.imageUrl ? 'md:col-span-8' : 'md:col-span-12'} p-6 flex flex-col justify-center`}>
+                  <div className="text-xs text-amber-700 font-semibold">
+                    <span className="font-mono text-sm font-bold text-[#12326B]">{item.year}</span> · {item.category}
+                  </div>
+                  <h3 className="text-2xl font-serif font-semibold text-slate-900 mt-1">{item.title}</h3>
+                  {item.description && <p className="text-sm text-slate-700 leading-relaxed mt-2">{item.description}</p>}
                 </div>
-              )}
-              <div className={`${item.imageUrl ? 'md:col-span-8' : 'md:col-span-12'} p-6 flex flex-col justify-center`}>
-                <div className="text-xs text-[#B4842E] font-medium">
-                  <span className="font-mono text-sm font-semibold">{item.year}</span> · {item.category}
-                </div>
-                <h3 className="text-2xl font-serif font-semibold text-slate-900 mt-1">{item.title}</h3>
-                {item.description && <p className="text-sm text-slate-600 leading-relaxed mt-2">{item.description}</p>}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add Archival Milestone">

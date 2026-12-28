@@ -202,9 +202,9 @@ export function FinanceView() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/70 rounded-xl shadow-sm">
           {(['cashbook', 'income', 'expense', 'dues'] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`px-3.5 py-1.5 text-xs font-medium rounded-md capitalize cursor-pointer ${tab === t ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'}`}>
+            <button key={t} onClick={() => setTab(t)} className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg capitalize cursor-pointer transition-colors ${tab === t ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'}`}>
               {t === 'dues' ? 'Member Dues' : t}
             </button>
           ))}
@@ -222,27 +222,27 @@ export function FinanceView() {
         dues.length === 0 ? (
           <EmptyState title="No Dues Records" description="Assess annual or monthly choir dues to monitor outstanding balances." />
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                    <th className="px-4 py-3 font-medium">Member</th>
-                    <th className="px-4 py-3 font-medium">Assessment</th>
-                    <th className="px-4 py-3 font-medium text-right">Due</th>
-                    <th className="px-4 py-3 font-medium text-right">Paid</th>
-                    <th className="px-4 py-3 font-medium text-right">Balance</th>
-                    <th className="px-4 py-3 font-medium text-right">Status</th>
+                  <tr className="border-b border-blue-200/70 text-left text-xs">
+                    <th className="px-4 py-3 font-semibold">Member</th>
+                    <th className="px-4 py-3 font-semibold">Assessment</th>
+                    <th className="px-4 py-3 font-semibold text-right">Due</th>
+                    <th className="px-4 py-3 font-semibold text-right">Paid</th>
+                    <th className="px-4 py-3 font-semibold text-right">Balance</th>
+                    <th className="px-4 py-3 font-semibold text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {dues.map((d) => (
                     <tr key={d.id}>
-                      <td className="px-4 py-3"><div className="font-medium text-slate-900">{d.memberName}</div><div className="text-[11px] font-mono text-slate-500">{d.membershipId}</div></td>
+                      <td className="px-4 py-3"><div className="font-semibold text-[#12326B]">{d.memberName}</div><div className="text-[11px] font-mono text-blue-700/80">{d.membershipId}</div></td>
                       <td className="px-4 py-3 text-xs text-slate-700">{d.title}</td>
                       <td className="px-4 py-3 font-mono text-xs text-right">{formatGHS(d.amountDue)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-right text-emerald-700">{formatGHS(d.amountPaid)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-right font-medium">{formatGHS(Math.max(0, d.amountDue - d.amountPaid))}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-right font-semibold text-emerald-700">{formatGHS(d.amountPaid)}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-right font-semibold text-amber-800">{formatGHS(Math.max(0, d.amountDue - d.amountPaid))}</td>
                       <td className="px-4 py-3 text-right"><TextStatus status={d.status} /></td>
                     </tr>
                   ))}
@@ -257,13 +257,13 @@ export function FinanceView() {
           return rows.length === 0 ? (
             <EmptyState title="No Transactions Recorded" description="Record choir income or approved expenses to maintain the cashbook." />
           ) : (
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                      <th className="px-4 py-3 font-medium">Date</th>
-                      <th className="px-4 py-3 font-medium">Category</th>
+                    <tr className="border-b border-blue-200/70 text-left text-xs">
+                      <th className="px-4 py-3 font-semibold">Date</th>
+                      <th className="px-4 py-3 font-semibold">Category</th>
                       <th className="px-4 py-3 font-medium">Description</th>
                       <th className="px-4 py-3 font-medium">Payer / Recipient</th>
                       <th className="px-4 py-3 font-medium">Reference</th>
@@ -294,7 +294,7 @@ export function FinanceView() {
       {/* Transaction Modal */}
       <Modal open={Boolean(txOpen)} onClose={() => setTxOpen(null)} title={txOpen === 'income' ? 'Record Income Transaction' : 'Record Expenditure Transaction'}>
         <form onSubmit={saveTx} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className={`grid sm:grid-cols-2 gap-4 rounded-xl border p-4 ${txOpen === 'income' ? 'bg-gradient-to-br from-[#ECFDF5] to-white border-emerald-200/80' : 'bg-gradient-to-br from-[#FFF1F2] to-white border-rose-200/80'}`}>
             <div><label className={labelClass}>Date *</label><input type="date" required value={txForm.date} onChange={(e) => setTxForm({ ...txForm, date: e.target.value })} className={inputClass} /></div>
             <div>
               <label className={labelClass}>Category *</label>

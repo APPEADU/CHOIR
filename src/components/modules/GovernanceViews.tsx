@@ -82,24 +82,34 @@ export function AnnouncementsView() {
         <EmptyState title="No Announcements Yet" description="Published choir notices will appear here and on member dashboards." />
       ) : (
         <div className="space-y-4">
-          {items.map((a) => (
-            <article key={a.id} className="bg-white border border-slate-200 rounded-xl p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="text-xs text-slate-500">
-                    {a.category} · Audience: {a.audience} · {formatDateGH(a.date)}
-                    {a.isPinned ? ' · Pinned' : ''}
+          {items.map((a, idx) => {
+            const themes = [
+              { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+              { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+              { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+              { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+            ];
+            const t = themes[idx % themes.length];
+            return (
+              <article key={a.id} className={`bg-gradient-to-br ${t.surface} border rounded-xl overflow-hidden shadow-sm`}>
+                <div className={`h-1.5 bg-gradient-to-r ${t.bar}`} />
+                <div className="p-5 flex items-start justify-between gap-4">
+                  <div>
+                    <div className="text-xs text-slate-600">
+                      <span className={`font-semibold ${t.accent}`}>{a.category}</span> · Audience: <span className="font-medium text-slate-800">{a.audience}</span> · {formatDateGH(a.date)}
+                      {a.isPinned ? <span className="font-semibold text-amber-700"> · Pinned</span> : ''}
+                    </div>
+                    <h3 className="text-xl font-serif font-semibold text-slate-900 mt-1">{a.title}</h3>
+                    <p className="text-sm text-slate-700 leading-relaxed mt-2 whitespace-pre-wrap">{a.body}</p>
+                    <div className={`text-xs font-medium ${t.accent} mt-3`}>Posted by {a.authorName}</div>
                   </div>
-                  <h3 className="text-xl font-serif font-semibold text-slate-900 mt-1">{a.title}</h3>
-                  <p className="text-sm text-slate-600 leading-relaxed mt-2 whitespace-pre-wrap">{a.body}</p>
-                  <div className="text-xs text-slate-400 mt-3">Posted by {a.authorName}</div>
+                  {canAccess(userAccount?.role, ROLE_GROUPS.executive) && (
+                    <button onClick={() => handleDelete(a.id)} className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                  )}
                 </div>
-                {canAccess(userAccount?.role, ROLE_GROUPS.executive) && (
-                  <button onClick={() => handleDelete(a.id)} className="p-1.5 text-red-500 hover:bg-red-50 rounded cursor-pointer"><Trash2 className="w-4 h-4" /></button>
-                )}
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Publish Announcement">
@@ -169,25 +179,36 @@ export function MeetingsView() {
         <EmptyState title="No Meetings Recorded" description="The Choir Secretary can schedule meetings and publish approved minutes here." />
       ) : (
         <div className="space-y-4">
-          {items.map((m) => (
-            <div key={m.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2.5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="text-xs text-slate-500">
-                    {m.category} · <span className="font-mono">{formatDateGH(m.date)}</span> {m.time} · <TextStatus status={m.status} />
-                    {m.confidential ? ' · Confidential' : ''}
+          {items.map((m, idx) => {
+            const themes = [
+              { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
+              { surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80', bar: 'from-[#0F766E] to-[#14B8A6]', accent: 'text-teal-700' },
+              { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
+            ];
+            const t = themes[idx % themes.length];
+            return (
+              <div key={m.id} className={`bg-gradient-to-br ${t.surface} border rounded-xl overflow-hidden shadow-sm`}>
+                <div className={`h-1.5 bg-gradient-to-r ${t.bar}`} />
+                <div className="p-5 space-y-2.5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs text-slate-600">
+                        <span className={`font-semibold ${t.accent}`}>{m.category}</span> · <span className="font-mono font-medium">{formatDateGH(m.date)}</span> {m.time} · <TextStatus status={m.status} />
+                        {m.confidential ? <span className="font-semibold text-rose-700"> · Confidential</span> : ''}
+                      </div>
+                      <h3 className="text-xl font-serif font-semibold text-slate-900 mt-0.5">{m.title}</h3>
+                      <div className="text-xs text-slate-600">Venue: <span className="font-medium text-slate-800">{m.venue}</span></div>
+                    </div>
+                    <SecondaryButton onClick={() => exportToPDF(`Minutes_${m.date}`, m.title, `${m.category} · ${formatDateGH(m.date)}`, ['Section', 'Details'], [['Agenda', m.agenda || '—'], ['Minutes', m.minutes || '—'], ['Resolutions', m.resolutions || '—'], ['Action Items', m.actionItems || '—']])}>
+                      <Download className="w-3.5 h-3.5" /> Export PDF
+                    </SecondaryButton>
                   </div>
-                  <h3 className="text-xl font-serif font-semibold text-slate-900 mt-0.5">{m.title}</h3>
-                  <div className="text-xs text-slate-500">Venue: {m.venue}</div>
+                  {m.agenda && <div className="text-xs text-slate-700 pt-2 border-t border-slate-200/70"><strong className={t.accent}>Agenda:</strong> <span className="whitespace-pre-wrap">{m.agenda}</span></div>}
+                  {m.actionItems && <div className="text-xs text-slate-700"><strong className="text-emerald-700">Action Items:</strong> {m.actionItems}</div>}
                 </div>
-                <SecondaryButton onClick={() => exportToPDF(`Minutes_${m.date}`, m.title, `${m.category} · ${formatDateGH(m.date)}`, ['Section', 'Details'], [['Agenda', m.agenda || '—'], ['Minutes', m.minutes || '—'], ['Resolutions', m.resolutions || '—'], ['Action Items', m.actionItems || '—']])}>
-                  <Download className="w-3.5 h-3.5" /> Export PDF
-                </SecondaryButton>
               </div>
-              {m.agenda && <div className="text-xs text-slate-700 pt-2 border-t border-slate-100"><strong>Agenda:</strong> <span className="whitespace-pre-wrap">{m.agenda}</span></div>}
-              {m.actionItems && <div className="text-xs text-slate-700"><strong>Action Items:</strong> {m.actionItems}</div>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Schedule Meeting / Record Minutes">
@@ -257,17 +278,29 @@ export function WelfareView() {
         <EmptyState title="No Welfare Records" description="Authorized chaplaincy and welfare officers can manage member support records here." />
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
-          {items.map((w) => (
-            <div key={w.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>{w.category} · <span className="font-mono">{formatDateGH(w.date)}</span></span>
-                <TextStatus status={w.status} />
+          {items.map((w, idx) => {
+            const themes = [
+              { surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80', bar: 'from-[#059669] to-[#10B981]', accent: 'text-emerald-700' },
+              { surface: 'from-[#FFF1F2] via-[#FFF8F9] to-white border-rose-200/80', bar: 'from-[#BE123C] to-[#FB7185]', accent: 'text-rose-700' },
+              { surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80', bar: 'from-[#B4842E] to-[#F59E0B]', accent: 'text-amber-700' },
+              { surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80', bar: 'from-[#0F766E] to-[#14B8A6]', accent: 'text-teal-700' },
+            ];
+            const t = themes[idx % themes.length];
+            return (
+              <div key={w.id} className={`bg-gradient-to-br ${t.surface} border rounded-xl overflow-hidden shadow-sm`}>
+                <div className={`h-1.5 bg-gradient-to-r ${t.bar}`} />
+                <div className="p-5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className={`font-semibold ${t.accent}`}>{w.category} · <span className="font-mono">{formatDateGH(w.date)}</span></span>
+                    <TextStatus status={w.status} />
+                  </div>
+                  <h3 className="text-lg font-serif font-semibold text-slate-900">{w.memberName}</h3>
+                  {w.description && <p className="text-xs text-slate-700">{w.description}</p>}
+                  {Number(w.amountSupport) > 0 && <div className="text-xs font-mono font-semibold text-[#12326B] pt-1">Support allocated: {formatGHS(w.amountSupport)}</div>}
+                </div>
               </div>
-              <h3 className="text-lg font-serif font-semibold text-slate-900">{w.memberName}</h3>
-              {w.description && <p className="text-xs text-slate-600">{w.description}</p>}
-              {Number(w.amountSupport) > 0 && <div className="text-xs font-mono text-[#122B56] pt-1">Support allocated: {formatGHS(w.amountSupport)}</div>}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record Welfare Care Activity" maxWidth="max-w-md">
@@ -364,16 +397,19 @@ export function DisciplinaryView() {
       ) : (
         <div className="space-y-4">
           {cases.map((c) => (
-            <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span className="font-mono font-medium text-slate-700">{c.caseNumber} · {formatDateGH(c.incidentDate)}</span>
-                <TextStatus status={c.status} />
-              </div>
-              <h3 className="text-lg font-semibold text-slate-900">{c.subjectName} <span className="text-xs font-mono font-normal text-slate-500">({c.membershipId || '—'})</span></h3>
-              <p className="text-xs text-slate-600 leading-relaxed">{c.description}</p>
-              <div className="text-xs text-slate-500 pt-2 border-t border-slate-100">
-                Panel: {c.panel || 'Pending'} · Outcome: {c.outcome || 'Pending'}
-                {c.hearingDate ? ` · Hearing: ${formatDateGH(c.hearingDate)}` : ''}
+            <div key={c.id} className="bg-gradient-to-br from-[#FFF1F2] via-[#FFF9FA] to-white border border-rose-200/80 rounded-xl overflow-hidden shadow-sm">
+              <div className="h-1.5 bg-gradient-to-r from-[#BE123C] to-[#F43F5E]" />
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-mono font-semibold text-rose-700">{c.caseNumber} · {formatDateGH(c.incidentDate)}</span>
+                  <TextStatus status={c.status} />
+                </div>
+                <h3 className="text-lg font-semibold text-slate-900">{c.subjectName} <span className="text-xs font-mono font-normal text-slate-500">({c.membershipId || '—'})</span></h3>
+                <p className="text-xs text-slate-700 leading-relaxed">{c.description}</p>
+                <div className="text-xs text-slate-600 pt-2 border-t border-rose-200/60">
+                  Panel: <span className="font-medium text-slate-800">{c.panel || 'Pending'}</span> · Outcome: <span className="font-medium text-amber-800">{c.outcome || 'Pending'}</span>
+                  {c.hearingDate ? ` · Hearing: ${formatDateGH(c.hearingDate)}` : ''}
+                </div>
               </div>
             </div>
           ))}

@@ -262,7 +262,7 @@ export function SettingsView() {
         }
       />
 
-      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-gradient-to-r from-[#E6EEFC] to-[#FBF3E0] border border-blue-200/70 rounded-xl shadow-sm">
         {[
           { id: 'branding', label: 'Branding & Photos' },
           { id: 'momo', label: 'Mobile Money & Contact' },
@@ -272,8 +272,8 @@ export function SettingsView() {
           <button
             key={t.id}
             onClick={() => setTab(t.id as typeof tab)}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-              tab === t.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
+              tab === t.id ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm' : 'text-slate-700 hover:bg-white/70'
             }`}
           >
             {t.label}
@@ -283,8 +283,8 @@ export function SettingsView() {
 
       {tab === 'branding' && (
         <form onSubmit={handleSaveSettings} className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-            <h3 className="text-base font-semibold text-slate-900">Choir Logo</h3>
+          <div className="bg-gradient-to-br from-[#EFF6FF] via-white to-[#F9FBFF] border border-blue-200/80 rounded-2xl p-6 space-y-5 shadow-sm">
+            <h3 className="text-base font-semibold text-[#12326B]">Choir Logo</h3>
             <div className="flex flex-wrap items-center gap-5">
               <div className="w-24 h-24 rounded-full border border-slate-200 overflow-hidden bg-white p-1.5">
                 <SafeImage src={draft.logoUrl} alt="Logo preview" className="w-full h-full object-contain rounded-full" />
@@ -303,9 +303,9 @@ export function SettingsView() {
           </div>
 
           {/* Homepage Banner Crop / Reposition / Zoom */}
-          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="bg-gradient-to-br from-[#FFFBEB] via-white to-[#FFFDF5] border border-amber-200/80 rounded-2xl p-6 space-y-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-slate-900">Homepage Sanctuary Banner</h3>
+              <h3 className="text-base font-semibold text-amber-900">Homepage Sanctuary Banner</h3>
               <div className="flex items-center gap-2">
                 <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                   <Upload className="w-3.5 h-3.5" /> Upload / Replace
@@ -334,9 +334,9 @@ export function SettingsView() {
           </div>
 
           {/* Group Photograph Crop / Reposition / Zoom */}
-          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="bg-gradient-to-br from-[#ECFDF5] via-white to-[#F5FDF9] border border-emerald-200/80 rounded-2xl p-6 space-y-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-slate-900">Official Choir Group Photograph</h3>
+              <h3 className="text-base font-semibold text-emerald-900">Official Choir Group Photograph</h3>
               <div className="flex items-center gap-2">
                 <label className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                   <Upload className="w-3.5 h-3.5" /> Upload / Replace
@@ -364,8 +364,8 @@ export function SettingsView() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <h3 className="text-base font-semibold text-slate-900">Homepage Copy</h3>
+          <div className="bg-gradient-to-br from-[#F5F3FF] via-white to-[#FAF9FF] border border-violet-200/80 rounded-2xl p-6 space-y-4 shadow-sm">
+            <h3 className="text-base font-semibold text-violet-900">Homepage Copy</h3>
             <div className="grid sm:grid-cols-2 gap-4">
               <div><label className={labelClass}>Application / Choir Name</label><input value={draft.choirName} onChange={(e) => setDraft({ ...draft, choirName: e.target.value })} className={inputClass} /></div>
               <div><label className={labelClass}>Church Name</label><input value={draft.churchName} onChange={(e) => setDraft({ ...draft, churchName: e.target.value })} className={inputClass} /></div>
@@ -384,8 +384,8 @@ export function SettingsView() {
       )}
 
       {tab === 'momo' && (
-        <form onSubmit={handleSaveSettings} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4 max-w-2xl">
-          <h3 className="text-base font-semibold text-slate-900">Official Mobile Money & Contact Details</h3>
+        <form onSubmit={handleSaveSettings} className="bg-gradient-to-br from-[#F4F8FF] via-white to-[#FBF8EE] border border-blue-200/80 rounded-2xl p-6 space-y-4 max-w-2xl shadow-sm">
+          <h3 className="text-base font-semibold text-[#12326B]">Official Mobile Money & Contact Details</h3>
           <div className="grid sm:grid-cols-2 gap-4">
             <div><label className={labelClass}>Mobile Money Network</label><input value={draft.momoNetwork} onChange={(e) => setDraft({ ...draft, momoNetwork: e.target.value })} className={inputClass} /></div>
             <div><label className={labelClass}>Mobile Money Number *</label><input required value={draft.momoNumber} onChange={(e) => setDraft({ ...draft, momoNumber: e.target.value })} className={`${inputClass} font-mono`} /></div>
@@ -404,17 +404,17 @@ export function SettingsView() {
 
       {tab === 'users' && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                    <th className="px-4 py-3 font-medium">User</th>
-                    <th className="px-4 py-3 font-medium">Email</th>
-                    <th className="px-4 py-3 font-medium">Auth UID</th>
-                    <th className="px-4 py-3 font-medium">Link to Member</th>
-                    <th className="px-4 py-3 font-medium">Assigned Role</th>
-                    <th className="px-4 py-3 font-medium">Account Status</th>
+                  <tr className="border-b border-blue-200/70 text-left text-xs">
+                    <th className="px-4 py-3 font-semibold">User</th>
+                    <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">Auth UID</th>
+                    <th className="px-4 py-3 font-semibold">Link to Member</th>
+                    <th className="px-4 py-3 font-semibold">Assigned Role</th>
+                    <th className="px-4 py-3 font-semibold">Account Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -507,31 +507,41 @@ export function SettingsView() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-5">
-            <h4 className="text-sm font-semibold text-slate-900 mb-3">Role Responsibility Reference</h4>
+          <div className="bg-gradient-to-br from-[#F4F8FF] via-white to-[#FBF8EE] border border-blue-200/80 rounded-2xl p-5 shadow-sm">
+            <h4 className="text-sm font-semibold text-[#12326B] mb-3">Role Responsibility Reference</h4>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-              {ALL_ROLES.map((r) => (
-                <div key={r} className="border border-slate-100 rounded-lg p-3 bg-slate-50/50">
-                  <div className="font-semibold text-[#122B56]">{r}</div>
-                  <div className="text-slate-600 mt-1 leading-relaxed">{ROLE_RESPONSIBILITIES[r]}</div>
-                </div>
-              ))}
+              {ALL_ROLES.map((r, idx) => {
+                const roleThemes = [
+                  'bg-gradient-to-br from-[#EFF6FF] to-white border-blue-200/80 text-blue-800',
+                  'bg-gradient-to-br from-[#FFFBEB] to-white border-amber-200/80 text-amber-800',
+                  'bg-gradient-to-br from-[#ECFDF5] to-white border-emerald-200/80 text-emerald-800',
+                  'bg-gradient-to-br from-[#F5F3FF] to-white border-violet-200/80 text-violet-800',
+                  'bg-gradient-to-br from-[#F0FDFA] to-white border-teal-200/80 text-teal-800',
+                  'bg-gradient-to-br from-[#FFF1F2] to-white border-rose-200/80 text-rose-800',
+                ];
+                return (
+                  <div key={r} className={`border rounded-xl p-3 ${roleThemes[idx % roleThemes.length]}`}>
+                    <div className="font-semibold">{r}</div>
+                    <div className="text-slate-700 mt-1 leading-relaxed">{ROLE_RESPONSIBILITIES[r]}</div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
       {tab === 'audit' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs text-slate-600">
-                  <th className="px-4 py-3 font-medium">Timestamp</th>
-                  <th className="px-4 py-3 font-medium">Module</th>
-                  <th className="px-4 py-3 font-medium">Action</th>
-                  <th className="px-4 py-3 font-medium">Actor</th>
-                  <th className="px-4 py-3 font-medium">Details</th>
+                <tr className="border-b border-blue-200/70 text-left text-xs">
+                  <th className="px-4 py-3 font-semibold">Timestamp</th>
+                  <th className="px-4 py-3 font-semibold">Module</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
+                  <th className="px-4 py-3 font-semibold">Actor</th>
+                  <th className="px-4 py-3 font-semibold">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
