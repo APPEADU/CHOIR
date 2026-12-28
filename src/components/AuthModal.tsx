@@ -43,6 +43,8 @@ export function AuthModal() {
         setError('Google Sign-In is disabled in Firebase Console → Authentication → Sign-in method.');
       } else if (code.includes('user-disabled')) {
         setError('This account has been disabled in Firebase Authentication. Contact the System Administrator.');
+      } else if (code.startsWith('Access denied.') || code.startsWith('Your choir portal account')) {
+        setError(code);
       } else {
         setError(`Unable to complete Google sign-in (${code}). Please allow popups and try again.`);
       }

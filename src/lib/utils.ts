@@ -158,3 +158,18 @@ export function getInitials(name?: string): string {
     .map((p) => p[0]?.toUpperCase() || '')
     .join('');
 }
+
+/** Normalize an email address for allowlist document IDs and matching */
+export function normalizeEmail(email?: string | null): string {
+  return String(email || '').trim().toLowerCase();
+}
+
+/** Basic strict email format check matching firestore.rules isValidEmailId */
+export function isValidEmailFormat(email?: string | null): boolean {
+  const normalized = normalizeEmail(email);
+  return (
+    normalized.length >= 3 &&
+    normalized.length <= 160 &&
+    /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(normalized)
+  );
+}

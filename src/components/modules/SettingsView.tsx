@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import { Upload, RotateCcw, Save, Database, Trash2, Copy, Check } from 'lucide-react';
-import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
+import { Upload, RotateCcw, Save, Database, Trash2, Copy, Check, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { db, handleFirestoreError, OperationType, BOOTSTRAPPED_ADMIN_EMAIL } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { ALL_ROLES, DEFAULT_IMAGES, DEFAULT_SETTINGS, ROLE_RESPONSIBILITIES } from '../../lib/constants';
 import { AuditLog, ChoirMember, SystemSettings, UserAccount, UserRole } from '../../types';
-import { compressImageFile, logAudit } from '../../lib/utils';
+import { compressImageFile, isValidEmailFormat, logAudit, normalizeEmail } from '../../lib/utils';
 import { removeDemoData, seedDemoData } from '../../lib/demoData';
 import { PageHeader, PrimaryButton, SafeImage, SecondaryButton, inputClass, labelClass } from '../UI';
 
@@ -24,6 +24,10 @@ export function SettingsView() {
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [members, setMembers] = useState<ChoirMember[]>([]);
   const [audits, setAudits] = useState<AuditLog[]>([]);
+  const [registeredEmailsCount, setRegisteredEmailsCount] = useState<number>(0);
+  const [syncingEmails, setSyncingEmails] = useState(false);
+  const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
+  const [removingUid, setRemovingUid] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [copiedUid, setCopiedUid] = useState<string | null>(null);
   const [linkingUid, setLinkingUid] = useState<string | null>(null);
@@ -34,10 +38,11 @@ export function SettingsView() {
 
   const loadAdminData = async () => {
     try {
-      const [uSnap, mSnap, aSnap] = await Promise.all([
+      const [uSnap, mSnap, aSnap, rSnap] = await Promise.all([
         getDocs(query(collection(db, 'users'), limit(200))),
         getDocs(query(collection(db, 'members'), limit(300))),
         getDocs(query(collection(db, 'auditLogs'), limit(150))),
+        getDocs(query(collection(db, 'registeredEmails'), limit(400))).catch(() => null),
       ]);
       setUsers(
         uSnap.docs
@@ -54,6 +59,7 @@ export function SettingsView() {
           .map((d) => ({ id: d.id, ...(d.data() as Omit<AuditLog, 'id'>) }))
           .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
       );
+      setRegisteredEmailsCount(rSnap ? rSnap.size : 0);
     } catch {
       // handled gracefully
     }
@@ -110,6 +116,95 @@ export function SettingsView() {
       await loadAdminData();
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+    }
+  };
+
+  const syncRegisteredEmails = async () => {
+    setSyncingEmails(true);
+    try {
+      const now = new Date().toISOString();
+      const validMembers = members.filter((m) => isValidEmailFormat(m.email));
+      const desiredEmails = new Set(validMembers.map((m) => normalizeEmail(m.email)));
+      const existingSnap = await getDocs(query(collection(db, 'registeredEmails'), limit(400)));
+
+      // Chunk writes safely (<= 400 ops per batch)
+      let batch = writeBatch(db);
+      let ops = 0;
+      const flush = async () => {
+        if (ops === 0) return;
+        await batch.commit();
+        batch = writeBatch(db);
+        ops = 0;
+      };
+
+      for (const m of validMembers) {
+        const emailKey = normalizeEmail(m.email);
+        batch.set(doc(db, 'registeredEmails', emailKey), {
+          email: emailKey,
+          memberDocId: m.id,
+          membershipId: m.membershipId,
+          status: m.status,
+          updatedAt: now,
+        });
+        ops++;
+        if (ops >= 380) await flush();
+      }
+
+      // Remove stale allowlist entries no longer present in the Membership Register
+      for (const d of existingSnap.docs) {
+        if (!desiredEmails.has(d.id)) {
+          batch.delete(d.ref);
+          ops++;
+          if (ops >= 380) await flush();
+        }
+      }
+      await flush();
+
+      await logAudit(
+        'Administration',
+        'Synced Registered Emails',
+        `Synchronized ${validMembers.length} member emails to sign-in allowlist`,
+        userAccount?.displayName
+      );
+      notify(`Synced ${validMembers.length} registered member emails to the sign-in allowlist.`, 'success');
+      await loadAdminData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'registeredEmails');
+    } finally {
+      setSyncingEmails(false);
+    }
+  };
+
+  const removeUserAccount = async (target: UserAccount) => {
+    if (target.uid === userAccount?.uid || normalizeEmail(target.email) === normalizeEmail(BOOTSTRAPPED_ADMIN_EMAIL)) {
+      notify('You cannot remove the System Administrator account.', 'error');
+      return;
+    }
+    setRemovingUid(target.uid);
+    const now = new Date().toISOString();
+    try {
+      const batch = writeBatch(db);
+      members
+        .filter((m) => m.authUid === target.uid)
+        .forEach((m) => {
+          batch.update(doc(db, 'members', m.id), { authUid: '', updatedAt: now });
+        });
+      batch.delete(doc(db, 'users', target.uid));
+      await batch.commit();
+
+      await logAudit(
+        'Administration',
+        'Removed Unregistered/User Account',
+        `Removed account ${target.displayName} (${target.email}) from Accounts & Roles`,
+        userAccount?.displayName
+      );
+      setConfirmRemoveUid(null);
+      notify(`Removed ${target.displayName} from Accounts & Roles. They will need to be registered in the Membership Register to sign in.`, 'info');
+      await loadAdminData();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `users/${target.uid}`);
+    } finally {
+      setRemovingUid(null);
     }
   };
 
@@ -404,6 +499,28 @@ export function SettingsView() {
 
       {tab === 'users' && (
         <div className="space-y-4">
+          <div className="bg-gradient-to-r from-[#ECFDF5] via-white to-[#EFF6FF] border border-emerald-200/80 rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+              <div className="text-xs leading-relaxed text-slate-700">
+                <div className="font-semibold text-[#12326B] text-sm">
+                  Sign-In Restricted to Registered Choir Members Only
+                </div>
+                <p className="mt-0.5">
+                  New sign-ins are blocked unless the person&apos;s verified email is listed as <strong>Active</strong> in the Membership Register.{' '}
+                  <span className="font-semibold text-emerald-800">
+                    {registeredEmailsCount} allowed email{registeredEmailsCount === 1 ? '' : 's'}
+                  </span>{' '}
+                  synced out of {members.filter((m) => isValidEmailFormat(m.email)).length} registered member email(s).
+                </p>
+              </div>
+            </div>
+            <PrimaryButton onClick={syncRegisteredEmails} disabled={syncingEmails} className="shrink-0">
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingEmails ? 'animate-spin' : ''}`} />
+              {syncingEmails ? 'Syncing...' : 'Sync Emails from Register'}
+            </PrimaryButton>
+          </div>
+
           <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -411,24 +528,48 @@ export function SettingsView() {
                   <tr className="border-b border-blue-200/70 text-left text-xs">
                     <th className="px-4 py-3 font-semibold">User</th>
                     <th className="px-4 py-3 font-semibold">Email</th>
+                    <th className="px-4 py-3 font-semibold">Register Check</th>
                     <th className="px-4 py-3 font-semibold">Auth UID</th>
                     <th className="px-4 py-3 font-semibold">Link to Member</th>
                     <th className="px-4 py-3 font-semibold">Assigned Role</th>
                     <th className="px-4 py-3 font-semibold">Account Status</th>
+                    <th className="px-4 py-3 font-semibold text-right">Remove</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {users.map((u) => {
                     const linkedMember = members.find((m) => m.authUid === u.uid);
+                    const emailMatchedMember = members.find(
+                      (m) => normalizeEmail(m.email) && normalizeEmail(m.email) === normalizeEmail(u.email)
+                    );
+                    const isBootstrapRow =
+                      normalizeEmail(u.email) === normalizeEmail(BOOTSTRAPPED_ADMIN_EMAIL);
+                    const isSelfRow = u.uid === userAccount?.uid;
+                    const canRemove = !isBootstrapRow && !isSelfRow;
                     const shortUid =
                       u.uid.length > 14 ? `${u.uid.slice(0, 6)}…${u.uid.slice(-5)}` : u.uid;
                     return (
-                      <tr key={u.uid}>
+                      <tr key={u.uid} className={!isBootstrapRow && !emailMatchedMember && !linkedMember ? 'bg-rose-50/40' : ''}>
                         <td className="px-4 py-3 font-medium text-slate-900 whitespace-nowrap">
                           {u.displayName}
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
                           {u.email}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-xs">
+                          {isBootstrapRow ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
+                              <ShieldCheck className="w-3.5 h-3.5" /> Admin
+                            </span>
+                          ) : emailMatchedMember || linkedMember ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                              <ShieldCheck className="w-3.5 h-3.5" /> Registered
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                              <AlertTriangle className="w-3.5 h-3.5" /> Not in Register
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-slate-50">
@@ -498,6 +639,40 @@ export function SettingsView() {
                             <option value="suspended">suspended</option>
                             <option value="pending">pending</option>
                           </select>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          {canRemove ? (
+                            confirmRemoveUid === u.uid ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={removingUid === u.uid}
+                                  onClick={() => removeUserAccount(u)}
+                                  className="px-2.5 py-1 text-xs font-semibold rounded-md bg-rose-600 text-white hover:bg-rose-700 cursor-pointer disabled:opacity-60"
+                                >
+                                  {removingUid === u.uid ? 'Removing...' : 'Confirm'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveUid(null)}
+                                  className="px-2 py-1 text-xs font-semibold rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmRemoveUid(u.uid)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer"
+                                title={`Remove ${u.displayName} from Accounts & Roles`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" /> Remove
+                              </button>
+                            )
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Protected</span>
+                          )}
                         </td>
                       </tr>
                     );

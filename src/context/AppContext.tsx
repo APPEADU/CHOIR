@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   User,
   onAuthStateChanged,
@@ -29,7 +29,7 @@ import {
 } from '../lib/firebase';
 import { DEFAULT_SETTINGS } from '../lib/constants';
 import { AppRoute, ChoirMember, SystemSettings, UserAccount, UserRole } from '../types';
-import { logAudit } from '../lib/utils';
+import { logAudit, normalizeEmail, isValidEmailFormat } from '../lib/utils';
 import { setExportBranding } from '../lib/exports';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
@@ -78,6 +78,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [route, setRouteState] = useState<AppRoute>('home');
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const interactiveSignInRef = useRef(false);
 
   const notify = useCallback((message: string, type: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now() + Math.random();
@@ -128,12 +129,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [settings.logoUrl, settings.choirName, settings.churchName]);
 
-  const loadUserAndMember = useCallback(async (u: User) => {
+  const loadUserAndMember = useCallback(async (u: User): Promise<{ allowed: boolean; error?: string }> => {
     try {
       const userRef = doc(db, 'users', u.uid);
       const snap = await getDoc(userRef);
+      const normalizedEmail = normalizeEmail(u.email);
       const isBootstrap =
-        u.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() && u.emailVerified;
+        normalizedEmail === normalizeEmail(BOOTSTRAPPED_ADMIN_EMAIL) && u.emailVerified;
 
       let account: UserAccount;
       if (snap.exists()) {
@@ -143,13 +145,76 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           account = { ...account, role: 'System Administrator', status: 'active' };
           await setDoc(userRef, account, { merge: true });
         }
+        // Block suspended accounts from entering the portal
+        if (!isBootstrap && account.status === 'suspended') {
+          await signOut(auth);
+          setActualUserAccount(null);
+          setPreviewRoleState(null);
+          setLinkedMember(null);
+          setRouteState('home');
+          return {
+            allowed: false,
+            error: 'Your choir portal account has been suspended. Please contact the Choir Administrator.',
+          };
+        }
       } else {
+        let initialMembershipId = '';
+
+        if (!isBootstrap) {
+          if (!normalizedEmail || !u.emailVerified || !isValidEmailFormat(normalizedEmail)) {
+            await signOut(auth);
+            setActualUserAccount(null);
+            setPreviewRoleState(null);
+            setLinkedMember(null);
+            setRouteState('home');
+            return {
+              allowed: false,
+              error: 'Access denied. Only verified email addresses registered in the AESDAC Choir Membership Register can sign in.',
+            };
+          }
+
+          let regSnap;
+          try {
+            regSnap = await getDoc(doc(db, 'registeredEmails', normalizedEmail));
+          } catch {
+            regSnap = null;
+          }
+
+          if (!regSnap || !regSnap.exists()) {
+            await signOut(auth);
+            setActualUserAccount(null);
+            setPreviewRoleState(null);
+            setLinkedMember(null);
+            setRouteState('home');
+            return {
+              allowed: false,
+              error: `Access denied. "${normalizedEmail}" is not yet registered in the AESDAC Choir Membership Register. Please ask the Choir Secretary to register your email first.`,
+            };
+          }
+
+          const regData = regSnap.data() as { status?: string; membershipId?: string };
+          if (regData.status !== 'Active') {
+            await signOut(auth);
+            setActualUserAccount(null);
+            setPreviewRoleState(null);
+            setLinkedMember(null);
+            setRouteState('home');
+            return {
+              allowed: false,
+              error: `Access denied. The membership record for "${normalizedEmail}" is currently marked as ${regData.status || 'Inactive'}. Contact the Choir Secretary for assistance.`,
+            };
+          }
+
+          initialMembershipId = regData.membershipId || '';
+        }
+
         account = {
           uid: u.uid,
-          email: u.email || '',
-          displayName: u.displayName || u.email?.split('@')[0] || 'Choir Member',
+          email: normalizedEmail || u.email || '',
+          displayName: u.displayName || normalizedEmail?.split('@')[0] || 'Choir Member',
           role: isBootstrap ? 'System Administrator' : 'General Member',
           status: 'active',
+          ...(initialMembershipId ? { membershipId: initialMembershipId } : {}),
           photoUrl: u.photoURL || '',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -158,7 +223,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         await logAudit(
           'Authentication',
           'Account Initialised',
-          `First sign-in for ${account.email} (${account.role})`,
+          `First verified sign-in for ${account.email} (${account.role})`,
           account.displayName
         );
       }
@@ -178,18 +243,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } else {
         setLinkedMember(null);
       }
+      return { allowed: true };
     } catch (err) {
       console.error('Error loading profile:', err);
+      return { allowed: false, error: 'Could not verify your choir registration status. Please try again.' };
     }
   }, []);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
-      setFirebaseUser(u);
-      setEmailVerified(Boolean(u?.emailVerified));
       if (u) {
-        await loadUserAndMember(u);
+        if (interactiveSignInRef.current) return;
+        setFirebaseUser(u);
+        setEmailVerified(Boolean(u.emailVerified));
+        const res = await loadUserAndMember(u);
+        if (!res.allowed && res.error) {
+          setFirebaseUser(null);
+          setEmailVerified(false);
+          notify(res.error, 'error');
+        }
       } else {
+        setFirebaseUser(null);
+        setEmailVerified(false);
         setActualUserAccount(null);
         setPreviewRoleState(null);
         setLinkedMember(null);
@@ -197,22 +272,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setAuthReady(true);
     });
     return unsub;
-  }, [loadUserAndMember]);
+  }, [loadUserAndMember, notify]);
 
   const signInGoogle = async () => {
-    const res = await signInWithPopup(auth, googleProvider);
-    await loadUserAndMember(res.user);
-    setAuthModalOpen(false);
-    setRoute('dashboard');
-    notify('Signed in successfully to AESDAC Choir Portal.', 'success');
+    interactiveSignInRef.current = true;
+    try {
+      const res = await signInWithPopup(auth, googleProvider);
+      setFirebaseUser(res.user);
+      setEmailVerified(Boolean(res.user.emailVerified));
+      const check = await loadUserAndMember(res.user);
+      if (!check.allowed) {
+        setFirebaseUser(null);
+        setEmailVerified(false);
+        throw new Error(check.error || 'Access denied. Only registered choir members may sign in.');
+      }
+      setAuthModalOpen(false);
+      setRoute('dashboard');
+      notify('Signed in successfully to AESDAC Choir Portal.', 'success');
+    } finally {
+      interactiveSignInRef.current = false;
+    }
   };
 
   const signInEmail = async (email: string, password: string) => {
-    const res = await signInWithEmailAndPassword(auth, email.trim(), password);
-    await loadUserAndMember(res.user);
-    setAuthModalOpen(false);
-    setRoute('dashboard');
-    notify('Welcome back to AESDAC Choir.', 'success');
+    interactiveSignInRef.current = true;
+    try {
+      const res = await signInWithEmailAndPassword(auth, email.trim(), password);
+      setFirebaseUser(res.user);
+      setEmailVerified(Boolean(res.user.emailVerified));
+      const check = await loadUserAndMember(res.user);
+      if (!check.allowed) {
+        setFirebaseUser(null);
+        setEmailVerified(false);
+        throw new Error(check.error || 'Access denied. Only registered choir members may sign in.');
+      }
+      setAuthModalOpen(false);
+      setRoute('dashboard');
+      notify('Welcome back to AESDAC Choir.', 'success');
+    } finally {
+      interactiveSignInRef.current = false;
+    }
   };
 
   const resetPassword = async (email: string) => {

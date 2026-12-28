@@ -18,7 +18,9 @@ import {
   compressImageFile,
   formatDateGH,
   generateMembershipId,
+  isValidEmailFormat,
   logAudit,
+  normalizeEmail,
   safeDocId,
   todayISO,
 } from '../../lib/utils';
@@ -185,9 +187,14 @@ export function MembersView() {
     try {
       const docId = editingId || safeDocId('mem');
       const now = new Date().toISOString();
+      const previousMember = editingId ? members.find((m) => m.id === editingId) : undefined;
+      const previousEmail = normalizeEmail(previousMember?.email);
+      const nextEmail = normalizeEmail(form.email);
+
       const payload = {
         ...form,
         fullName: form.fullName.trim(),
+        email: nextEmail,
         membershipId: (form.membershipId || generateMembershipId(members.length)).toUpperCase(),
         updatedAt: now,
         ...(editingId ? {} : { createdAt: now }),
@@ -204,6 +211,20 @@ export function MembersView() {
         status: payload.status,
         consentGallery: Boolean(payload.consentGallery),
       });
+
+      // Synchronize minimal non-PII sign-in allowlist
+      if (previousEmail && previousEmail !== nextEmail && isValidEmailFormat(previousEmail)) {
+        await deleteDoc(doc(db, 'registeredEmails', previousEmail)).catch(() => null);
+      }
+      if (nextEmail && isValidEmailFormat(nextEmail)) {
+        await setDoc(doc(db, 'registeredEmails', nextEmail), {
+          email: nextEmail,
+          memberDocId: docId,
+          membershipId: payload.membershipId,
+          status: payload.status,
+          updatedAt: now,
+        });
+      }
 
       await logAudit(
         'Members',
@@ -227,8 +248,12 @@ export function MembersView() {
     try {
       await deleteDoc(doc(db, 'members', m.id));
       await deleteDoc(doc(db, 'memberDirectory', m.id)).catch(() => null);
+      const emailKey = normalizeEmail(m.email);
+      if (emailKey && isValidEmailFormat(emailKey)) {
+        await deleteDoc(doc(db, 'registeredEmails', emailKey)).catch(() => null);
+      }
       await logAudit('Members', 'Deleted Member', `${m.fullName} (${m.membershipId})`, userAccount?.displayName);
-      notify('Member removed from register.', 'info');
+      notify('Member removed from register and sign-in allowlist.', 'info');
       await loadMembers();
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `members/${m.id}`);

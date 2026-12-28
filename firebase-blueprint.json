@@ -473,10 +473,24 @@
         "rehearsalSchedule": { "type": "string", "maxLength": 200 }
       },
       "required": ["choirName", "momoNumber", "momoAccountName"]
+    },
+    "RegisteredEmail": {
+      "title": "Registered Member Email",
+      "description": "Minimal non-PII allowlist synced from the Membership Register to restrict portal sign-in to registered active members.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "memberDocId": { "type": "string", "maxLength": 128 },
+        "membershipId": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["Active", "Inactive", "Suspended", "Resigned"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "memberDocId", "membershipId", "status"]
     }
   },
   "firestore": {
     "/users/{uid}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User accounts and RBAC roles." },
+    "/registeredEmails/{emailId}": { "schema": { "$ref": "#/entities/RegisteredEmail" }, "description": "Minimal allowlist of registered member emails allowed to sign in." },
     "/members/{memberId}": { "schema": { "$ref": "#/entities/Member" }, "description": "Private full choir membership records." },
     "/memberDirectory/{memberId}": { "schema": { "$ref": "#/entities/MemberDirectoryEntry" }, "description": "Non-PII directory projection for photo gallery." },
     "/leadershipAppointments/{id}": { "schema": { "$ref": "#/entities/LeadershipAppointment" }, "description": "Current and historical choir leadership." },
