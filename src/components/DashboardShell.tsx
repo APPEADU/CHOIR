@@ -60,7 +60,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'gallery-members', label: 'Members Gallery', icon: Camera, iconColor: 'text-fuchsia-300', group: 'Galleries & Heritage' },
   { id: 'gallery-events', label: 'Events Gallery', icon: Images, iconColor: 'text-orange-300', group: 'Galleries & Heritage' },
   { id: 'gallery-archives', label: 'History & Archives', icon: Archive, iconColor: 'text-[#F3D78B]', group: 'Galleries & Heritage' },
-  { id: 'reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-emerald-300', group: 'System', roles: [...ROLE_GROUPS.executive, ...ROLE_GROUPS.attendanceStaff, ...ROLE_GROUPS.financeStaff] },
+  { id: 'reports', label: 'Office Reports & Analytics', icon: BarChart3, iconColor: 'text-emerald-300', group: 'System', roles: ROLE_GROUPS.officeReportRoles },
   { id: 'settings', label: 'System & Branding', icon: Settings, iconColor: 'text-sky-300', group: 'System', roles: ['System Administrator'] },
 ];
 

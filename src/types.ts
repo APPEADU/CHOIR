@@ -40,6 +40,35 @@ export interface ExternalAccessEmail {
   updatedAt?: string;
 }
 
+export interface OfficeReportMetric {
+  label: string;
+  value: string;
+}
+
+export type OfficeReportStatus = 'Draft' | 'Submitted' | 'Reviewed' | 'Needs Revision';
+
+export interface OfficeReport {
+  id: string;
+  title: string;
+  officeRole: Exclude<UserRole, 'General Member'>;
+  periodLabel: string;
+  periodStart: string;
+  periodEnd: string;
+  summary: string;
+  highlights?: string;
+  challenges?: string;
+  metrics: OfficeReportMetric[];
+  status: OfficeReportStatus;
+  authorUid: string;
+  authorName: string;
+  submittedAt?: string;
+  reviewNote?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface ChoirMember {
   id: string;
   membershipId: string;
