@@ -136,7 +136,11 @@ function AppContent() {
       case 'gallery-archives':
         return <ArchivesView />;
       case 'reports':
-        return canAccess(role, ROLE_GROUPS.officeReportRoles) ? (
+        return canAccess(role, [
+          ...ROLE_GROUPS.executive,
+          ...ROLE_GROUPS.attendanceStaff,
+          ...ROLE_GROUPS.financeStaff,
+        ]) ? (
           <ReportsView />
         ) : (
           <AccessRestricted onBack={goHome} />

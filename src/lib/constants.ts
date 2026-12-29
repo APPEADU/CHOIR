@@ -242,6 +242,4 @@ export const ROLE_GROUPS = {
   disciplinaryStaff: ['System Administrator', 'Disciplinary Committee Member', 'Elder in Charge', 'Choir Leader'] as UserRole[],
   welfareStaff: ['System Administrator', 'Choir Chaplain', 'Choir Leader', 'Choir Secretary', 'Choir Treasurer', 'Elder in Charge'] as UserRole[],
   galleryStaff: ['System Administrator', 'Choir Leader', 'Choir Secretary', 'Choir Librarian'] as UserRole[],
-  officeReportRoles: ALL_ROLES.filter((r) => r !== 'General Member'),
-  officeReportHub: ['System Administrator', 'Choir Leader', 'Choir Secretary'] as UserRole[],
 };
