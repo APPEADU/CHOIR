@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { collection, doc, getDocs, limit, query, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
-import { Upload, RotateCcw, Save, Database, Trash2, Copy, Check, RefreshCw, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Upload, RotateCcw, Save, Database, Trash2, Copy, Check, RefreshCw, ShieldCheck, AlertTriangle, Search } from 'lucide-react';
 import { db, handleFirestoreError, OperationType, BOOTSTRAPPED_ADMIN_EMAIL } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { ALL_ROLES, DEFAULT_IMAGES, DEFAULT_SETTINGS, ROLE_RESPONSIBILITIES } from '../../lib/constants';
 import { AuditLog, ChoirMember, SystemSettings, UserAccount, UserRole } from '../../types';
 import { compressImageFile, isValidEmailFormat, logAudit, normalizeEmail } from '../../lib/utils';
+import { exportToCSV, exportToExcel, exportToPDF } from '../../lib/exports';
 import { removeDemoData, seedDemoData } from '../../lib/demoData';
-import { PageHeader, PrimaryButton, SafeImage, SecondaryButton, inputClass, labelClass } from '../UI';
+import { ExportMenu, PageHeader, PrimaryButton, SafeImage, SecondaryButton, inputClass, labelClass } from '../UI';
 
 function parsePos(pos?: string): { x: number; y: number } {
   if (!pos) return { x: 50, y: 50 };
@@ -24,6 +25,8 @@ export function SettingsView() {
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [members, setMembers] = useState<ChoirMember[]>([]);
   const [audits, setAudits] = useState<AuditLog[]>([]);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditModuleFilter, setAuditModuleFilter] = useState('All');
   const [registeredEmailsCount, setRegisteredEmailsCount] = useState<number>(0);
   const [syncingEmails, setSyncingEmails] = useState(false);
   const [confirmRemoveUid, setConfirmRemoveUid] = useState<string | null>(null);
@@ -812,34 +815,145 @@ export function SettingsView() {
         </div>
       )}
 
-      {tab === 'audit' && (
-        <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-blue-200/70 text-left text-xs">
-                  <th className="px-4 py-3 font-semibold">Timestamp</th>
-                  <th className="px-4 py-3 font-semibold">Module</th>
-                  <th className="px-4 py-3 font-semibold">Action</th>
-                  <th className="px-4 py-3 font-semibold">Actor</th>
-                  <th className="px-4 py-3 font-semibold">Details</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {audits.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">{new Date(a.timestamp).toLocaleString('en-GB', { timeZone: 'Africa/Accra' })}</td>
-                    <td className="px-4 py-2.5 text-xs font-medium text-[#122B56]">{a.module}</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-900">{a.action}</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-700">{a.actorName}</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs truncate">{a.details}</td>
-                  </tr>
+      {tab === 'audit' && (() => {
+        const auditModules = Array.from(new Set(audits.map((a) => a.module).filter(Boolean))).sort();
+        const q = auditSearch.trim().toLowerCase();
+        const filteredAudits = audits.filter((a) => {
+          const matchModule = auditModuleFilter === 'All' || a.module === auditModuleFilter;
+          const matchQuery =
+            !q ||
+            a.action.toLowerCase().includes(q) ||
+            a.module.toLowerCase().includes(q) ||
+            (a.actorName || '').toLowerCase().includes(q) ||
+            (a.details || '').toLowerCase().includes(q);
+          return matchModule && matchQuery;
+        });
+
+        const formatAuditTime = (ts: string) =>
+          new Date(ts).toLocaleString('en-GB', { timeZone: 'Africa/Accra' });
+
+        const exportRows = filteredAudits.map((a) => ({
+          Timestamp: formatAuditTime(a.timestamp),
+          Module: a.module,
+          Action: a.action,
+          Actor: a.actorName,
+          Details: a.details || '',
+        }));
+
+        const ensureRows = () => {
+          if (filteredAudits.length === 0) {
+            notify('No audit log entries match the current filter to export.', 'info');
+            return false;
+          }
+          return true;
+        };
+
+        return (
+          <div className="space-y-4">
+            <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center gap-3 shadow-sm">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  placeholder="Search audit logs by action, actor, module, or details..."
+                  className={`${inputClass} pl-9`}
+                />
+              </div>
+              <select
+                value={auditModuleFilter}
+                onChange={(e) => setAuditModuleFilter(e.target.value)}
+                className="px-3 py-2 text-xs font-medium border border-blue-200/80 rounded-lg bg-white text-slate-800"
+                aria-label="Filter audit logs by module"
+              >
+                <option value="All">All Modules</option>
+                {auditModules.map((mod) => (
+                  <option key={mod} value={mod}>
+                    {mod}
+                  </option>
                 ))}
-              </tbody>
-            </table>
+              </select>
+              <div className="flex items-center gap-2 shrink-0">
+                <SecondaryButton onClick={loadAdminData}>
+                  <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                </SecondaryButton>
+                <ExportMenu
+                  label="Export Logs"
+                  onExcel={() => {
+                    if (!ensureRows()) return;
+                    exportToExcel('AESDAC_Audit_Trail_Logs', 'Audit Trail', exportRows);
+                    notify(`Exported ${filteredAudits.length} audit log entries to Excel.`, 'success');
+                  }}
+                  onCSV={() => {
+                    if (!ensureRows()) return;
+                    exportToCSV('AESDAC_Audit_Trail_Logs', exportRows);
+                    notify(`Exported ${filteredAudits.length} audit log entries to CSV.`, 'success');
+                  }}
+                  onPDF={() => {
+                    if (!ensureRows()) return;
+                    exportToPDF(
+                      'AESDAC_Audit_Trail_Logs',
+                      'Audit Trail Logs',
+                      `${filteredAudits.length} ${auditModuleFilter === 'All' ? 'total' : auditModuleFilter} entries`,
+                      ['Timestamp', 'Module', 'Action', 'Actor', 'Details'],
+                      filteredAudits.map((a) => [
+                        formatAuditTime(a.timestamp),
+                        a.module,
+                        a.action,
+                        a.actorName,
+                        a.details || '—',
+                      ])
+                    );
+                    notify(`Exported ${filteredAudits.length} audit log entries to PDF.`, 'success');
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="bg-white border border-blue-200/80 rounded-xl overflow-hidden shadow-sm">
+              <div className="px-4 py-2.5 bg-gradient-to-r from-[#F4F8FF] to-white border-b border-blue-100 text-xs text-slate-600">
+                Showing <strong className="text-[#12326B]">{filteredAudits.length}</strong> of {audits.length} audit trail entries (Africa/Accra time).
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-blue-200/70 text-left text-xs">
+                      <th className="px-4 py-3 font-semibold">Timestamp</th>
+                      <th className="px-4 py-3 font-semibold">Module</th>
+                      <th className="px-4 py-3 font-semibold">Action</th>
+                      <th className="px-4 py-3 font-semibold">Actor</th>
+                      <th className="px-4 py-3 font-semibold">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredAudits.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-xs text-slate-500">
+                          No audit log entries found matching your filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredAudits.map((a) => (
+                        <tr key={a.id}>
+                          <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            {formatAuditTime(a.timestamp)}
+                          </td>
+                          <td className="px-4 py-2.5 text-xs font-medium text-[#122B56]">{a.module}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-900">{a.action}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-700">{a.actorName}</td>
+                          <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs truncate" title={a.details}>
+                            {a.details}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
