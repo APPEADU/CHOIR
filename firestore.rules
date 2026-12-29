@@ -62,6 +62,22 @@ service cloud.firestore {
         get(/databases/$(database)/documents/registeredEmails/$(request.auth.token.email.lower())).data.status == 'Active';
     }
 
+    function isValidExternalAccessRole(r) {
+      return isValidRoleValue(r) && r != 'System Administrator';
+    }
+
+    function isApprovedExternalEmail() {
+      return isEmailVerified() &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/externalAccessEmails/$(request.auth.token.email.lower())) &&
+        get(/databases/$(database)/documents/externalAccessEmails/$(request.auth.token.email.lower())).data.status == 'Active' &&
+        isValidExternalAccessRole(get(/databases/$(database)/documents/externalAccessEmails/$(request.auth.token.email.lower())).data.role);
+    }
+
+    function approvedExternalRole() {
+      return get(/databases/$(database)/documents/externalAccessEmails/$(request.auth.token.email.lower())).data.role;
+    }
+
     function hasActiveRole(roles) {
       return isBootstrappedAdmin() || (
         isSignedIn() &&
@@ -222,6 +238,19 @@ service cloud.firestore {
         isOptStr(d, 'updatedAt', 50);
     }
 
+    function isValidExternalAccessEmail(d) {
+      return d.keys().hasAll(['email', 'fullName', 'role', 'status']) &&
+        d.keys().size() <= 10 &&
+        isValidEmailId(d.email) &&
+        isStr(d.fullName, 120) &&
+        isValidExternalAccessRole(d.role) &&
+        d.status in ['Active', 'Inactive', 'Suspended'] &&
+        isOptStr(d, 'position', 100) &&
+        isOptStr(d, 'affiliation', 140) &&
+        isOptStr(d, 'leadershipId', 128) &&
+        isOptStr(d, 'updatedAt', 50);
+    }
+
     function isValidMember(d) {
       return d.keys().hasAll(['membershipId', 'fullName', 'gender', 'voiceCategory', 'status']) &&
         d.keys().size() <= 26 &&
@@ -276,6 +305,8 @@ service cloud.firestore {
         isOptStr(d, 'committee', 120) &&
         isOptBool(d, 'isExternal') &&
         isOptStr(d, 'affiliation', 140) &&
+        isOptBool(d, 'hasPortalAccess') &&
+        isOptStr(d, 'portalRole', 80) &&
         isOptBool(d, 'isDemo');
     }
 
@@ -620,6 +651,7 @@ service cloud.firestore {
       allow create: if isValidId(uid) && isSignedIn() && isValidUser(incoming()) && (
         isAdmin() ||
         (request.auth.uid == uid && isBootstrappedAdmin() && incoming().role == 'System Administrator' && incoming().status == 'active') ||
+        (request.auth.uid == uid && isApprovedExternalEmail() && incoming().email.lower() == request.auth.token.email.lower() && incoming().role == approvedExternalRole() && incoming().status == 'active' && incoming().uid == uid) ||
         (request.auth.uid == uid && isRegisteredMemberEmail() && incoming().email.lower() == request.auth.token.email.lower() && incoming().role == 'General Member' && incoming().status == 'active' && incoming().uid == uid)
       );
       allow update: if isValidId(uid) && isSignedIn() && isValidUser(incoming()) && (
@@ -638,6 +670,17 @@ service cloud.firestore {
       allow list: if isMemberManager();
       allow create, update: if isValidEmailId(emailId) && isMemberManager() && isValidRegisteredEmail(incoming()) && incoming().email == emailId;
       allow delete: if isValidEmailId(emailId) && isMemberManager();
+    }
+
+    // ---- Admin-Approved Non-Member Executive Email Allowlist ----
+    match /externalAccessEmails/{emailId} {
+      allow get: if isValidEmailId(emailId) && isSignedIn() && (
+        isAdmin() ||
+        (isEmailVerified() && request.auth.token.email is string && request.auth.token.email.lower() == emailId)
+      );
+      allow list: if isAdmin();
+      allow create, update: if isValidEmailId(emailId) && isAdmin() && isValidExternalAccessEmail(incoming()) && incoming().email == emailId;
+      allow delete: if isValidEmailId(emailId) && isAdmin();
     }
 
     // ---- Members (Strict PII Isolation) ----

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, deleteDoc, doc, getDocs, limit, query, setDoc, where } from 'firebase/firestore';
-import { Plus, Edit2, Trash2, Upload, X, Eye, Award, CalendarDays } from 'lucide-react';
+import { Plus, Edit2, Trash2, Upload, X, Eye, Award, CalendarDays, KeyRound } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
-import { ROLE_GROUPS } from '../../lib/constants';
-import { LeadershipAppointment, MemberDirectoryEntry, UserAccount } from '../../types';
-import { canAccess, compressImageFile, formatDateGH, logAudit, safeDocId, todayISO } from '../../lib/utils';
+import { ALL_ROLES, ROLE_GROUPS } from '../../lib/constants';
+import { ExternalAccessEmail, LeadershipAppointment, MemberDirectoryEntry, UserAccount, UserRole } from '../../types';
+import { canAccess, compressImageFile, formatDateGH, isValidEmailFormat, logAudit, normalizeEmail, safeDocId, todayISO } from '../../lib/utils';
 import {
   EmptyState,
   Modal,
@@ -32,7 +32,28 @@ const BLANK: Omit<LeadershipAppointment, 'id'> = {
   committee: 'Executive Committee',
   isExternal: false,
   affiliation: '',
+  hasPortalAccess: false,
 };
+
+const EXTERNAL_ALLOWED_ROLES = ALL_ROLES.filter(
+  (r): r is Exclude<UserRole, 'System Administrator'> => r !== 'System Administrator'
+);
+
+function suggestRoleFromPosition(position: string): Exclude<UserRole, 'System Administrator'> {
+  const p = position.trim().toLowerCase();
+  if (p.includes('music director')) return 'Music Director';
+  if (p.includes('elder')) return 'Elder in Charge';
+  if (p.includes('choir director') || p.includes('conductor')) return 'Choir Director';
+  if (p.includes('organist') || p.includes('pianist') || p.includes('accompanist')) return 'Organist';
+  if (p.includes('chaplain') || p.includes('pastor')) return 'Choir Chaplain';
+  if (p.includes('librarian')) return 'Choir Librarian';
+  if (p.includes('secretary')) return 'Choir Secretary';
+  if (p.includes('treasurer')) return 'Choir Treasurer';
+  if (p.includes('robe')) return 'Robe Overseer';
+  if (p.includes('disciplinary')) return 'Disciplinary Committee Member';
+  if (p.includes('choir leader') || p.includes('president') || p.includes('chairman')) return 'Choir Leader';
+  return 'Elder in Charge';
+}
 
 interface ExistingPhotoOption {
   key: string;
@@ -92,18 +113,23 @@ export function LeadershipView() {
   const [items, setItems] = useState<LeadershipAppointment[]>([]);
   const [directory, setDirectory] = useState<MemberDirectoryEntry[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
+  const [externalAccess, setExternalAccess] = useState<ExternalAccessEmail[]>([]);
   const [tab, setTab] = useState<'Current' | 'Historical'>('Current');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<Omit<LeadershipAppointment, 'id'>>(BLANK);
+  const [portalEmail, setPortalEmail] = useState('');
+  const [portalRole, setPortalRole] = useState<Exclude<UserRole, 'System Administrator'>>('Elder in Charge');
+  const [roleTouched, setRoleTouched] = useState(false);
+  const [previousPortalEmail, setPreviousPortalEmail] = useState('');
   const [photoSourceNote, setPhotoSourceNote] = useState('');
   const [viewLeader, setViewLeader] = useState<LeadershipAppointment | null>(null);
 
   const load = async () => {
     setLoading(true);
     try {
-      const [leadSnap, dirSnap, usersSnap] = await Promise.all([
+      const [leadSnap, dirSnap, usersSnap, extSnap] = await Promise.all([
         getDocs(
           query(
             collection(db, 'leadershipAppointments'),
@@ -113,6 +139,7 @@ export function LeadershipView() {
         ),
         getDocs(query(collection(db, 'memberDirectory'), limit(400))).catch(() => null),
         isExec ? getDocs(query(collection(db, 'users'), limit(200))).catch(() => null) : Promise.resolve(null),
+        isAdmin ? getDocs(query(collection(db, 'externalAccessEmails'), limit(200))).catch(() => null) : Promise.resolve(null),
       ]);
       setItems(
         leadSnap.docs
@@ -133,6 +160,11 @@ export function LeadershipView() {
             .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''))
         );
       }
+      if (extSnap) {
+        setExternalAccess(extSnap.docs.map((d) => d.data() as ExternalAccessEmail));
+      } else {
+        setExternalAccess([]);
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.LIST, 'leadershipAppointments');
     } finally {
@@ -143,7 +175,7 @@ export function LeadershipView() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isExec]);
+  }, [isExec, isAdmin]);
 
   // Resolve a leader's profile photo automatically from linked member/user records
   const resolveOfficerPhoto = (
@@ -232,22 +264,60 @@ export function LeadershipView() {
       const id = editingId || safeDocId('lead');
       const resolved = resolveOfficerPhoto(form);
       const isExternal = Boolean(form.isExternal);
+      const cleanPortalEmail = isExternal && isAdmin ? normalizeEmail(portalEmail) : '';
+
+      if (cleanPortalEmail && !isValidEmailFormat(cleanPortalEmail)) {
+        notify('Please enter a valid login email address (or leave it blank).', 'error');
+        return;
+      }
+
+      const now = new Date().toISOString();
       const payload = {
         ...form,
         isExternal,
         membershipId: isExternal ? '' : (form.membershipId || '').trim(),
         affiliation: isExternal ? (form.affiliation || '').trim() : '',
+        hasPortalAccess: isExternal && Boolean(cleanPortalEmail),
+        portalRole: isExternal && cleanPortalEmail ? portalRole : '',
         photoUrl: form.photoUrl || resolved.url || '',
       };
       await setDoc(doc(db, 'leadershipAppointments', id), payload, { merge: true });
+
+      if (isAdmin) {
+        // Remove previous linked external login email if cleared, changed, or switched to Choir Member
+        if (previousPortalEmail && previousPortalEmail !== cleanPortalEmail) {
+          await deleteDoc(doc(db, 'externalAccessEmails', previousPortalEmail)).catch(() => null);
+        }
+        if (isExternal && cleanPortalEmail) {
+          const extPayload: ExternalAccessEmail = {
+            email: cleanPortalEmail,
+            fullName: form.officerName.trim(),
+            role: portalRole,
+            status: form.status === 'Current' ? 'Active' : 'Inactive',
+            position: form.position.trim(),
+            affiliation: (form.affiliation || '').trim(),
+            leadershipId: id,
+            updatedAt: now,
+          };
+          await setDoc(doc(db, 'externalAccessEmails', cleanPortalEmail), extPayload);
+        }
+      }
+
       await logAudit(
         'Leadership',
         editingId ? 'Updated Appointment' : 'Added Appointment',
-        `${form.position}: ${form.officerName}${isExternal ? ' (Non-Member Executive)' : ''}`,
+        `${form.position}: ${form.officerName}${
+          isExternal ? ` (Non-Member Executive${cleanPortalEmail ? `, login enabled as ${portalRole}` : ''})` : ''
+        }`,
         userAccount?.displayName
       );
       setModalOpen(false);
-      notify('Leadership appointment saved.', 'success');
+      notify(
+        cleanPortalEmail
+          ? `Appointment saved and portal login approved for ${cleanPortalEmail} (${portalRole}).`
+          : 'Leadership appointment saved.',
+        'success'
+      );
       await load();
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'leadershipAppointments');
@@ -269,6 +339,12 @@ export function LeadershipView() {
   const handleDelete = async (item: LeadershipAppointment) => {
     try {
       await deleteDoc(doc(db, 'leadershipAppointments', item.id));
+      if (isAdmin) {
+        const linkedExt = externalAccess.filter((e) => e.leadershipId === item.id);
+        for (const ext of linkedExt) {
+          await deleteDoc(doc(db, 'externalAccessEmails', ext.email)).catch(() => null);
+        }
+      }
       await logAudit('Leadership', 'Deleted Appointment', `${item.position}: ${item.officerName}`, userAccount?.displayName);
       notify('Appointment removed.', 'info');
       await load();
@@ -290,6 +366,10 @@ export function LeadershipView() {
               onClick={() => {
                 setEditingId(null);
                 setForm(BLANK);
+                setPortalEmail('');
+                setPortalRole('Elder in Charge');
+                setRoleTouched(false);
+                setPreviousPortalEmail('');
                 setPhotoSourceNote('');
                 setModalOpen(true);
               }}
@@ -382,6 +462,7 @@ export function LeadershipView() {
                           onClick={() => {
                             setEditingId(item.id);
                             const existing = resolveOfficerPhoto(item);
+                            const linkedExt = externalAccess.find((e) => e.leadershipId === item.id);
                             setForm({
                               position: item.position,
                               officerName: item.officerName,
@@ -395,7 +476,18 @@ export function LeadershipView() {
                               committee: item.committee || '',
                               isExternal: Boolean(item.isExternal),
                               affiliation: item.affiliation || '',
+                              hasPortalAccess: Boolean(item.hasPortalAccess || linkedExt),
+                              portalRole: item.portalRole || linkedExt?.role || undefined,
                             });
+                            setPortalEmail(linkedExt?.email || '');
+                            setPortalRole(
+                              linkedExt?.role ||
+                                (item.portalRole && item.portalRole !== 'System Administrator'
+                                  ? item.portalRole
+                                  : suggestRoleFromPosition(item.position))
+                            );
+                            setRoleTouched(Boolean(linkedExt || item.portalRole));
+                            setPreviousPortalEmail(linkedExt?.email || '');
                             setPhotoSourceNote(item.photoUrl ? '' : existing.source);
                             setModalOpen(true);
                           }}
@@ -531,7 +623,13 @@ export function LeadershipView() {
               <input
                 required
                 value={form.position}
-                onChange={(e) => setForm({ ...form, position: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setForm({ ...form, position: val });
+                  if (!roleTouched) {
+                    setPortalRole(suggestRoleFromPosition(val));
+                  }
+                }}
                 placeholder="e.g. Choir Secretary or Elder in Charge"
                 className={inputClass}
               />
@@ -557,6 +655,50 @@ export function LeadershipView() {
                     className={inputClass}
                   />
                 </div>
+                {isAdmin && (
+                  <div className="sm:col-span-2 rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-3.5 space-y-3">
+                    <div className="flex items-start gap-2">
+                      <KeyRound className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-xs font-semibold text-[#12326B]">
+                          Portal Login Access (Optional)
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-0.5">
+                          Enter their verified Google/portal email to let them sign in with the role below — without adding them to the Membership Register.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className={labelClass}>Login Email</label>
+                        <input
+                          type="email"
+                          value={portalEmail}
+                          onChange={(e) => setPortalEmail(e.target.value)}
+                          placeholder="e.g. elder@gmail.com"
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Assigned Portal Role</label>
+                        <select
+                          value={portalRole}
+                          onChange={(e) => {
+                            setRoleTouched(true);
+                            setPortalRole(e.target.value as Exclude<UserRole, 'System Administrator'>);
+                          }}
+                          className={inputClass}
+                        >
+                          {EXTERNAL_ALLOWED_ROLES.map((r) => (
+                            <option key={r} value={r}>
+                              {r}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </>
             ) : (
               <MemberSelect
@@ -671,6 +813,11 @@ export function LeadershipView() {
                       <span>Non-Member / External Executive</span>
                       {viewLeader.affiliation && (
                         <span className="block text-xs text-slate-500 mt-0.5">{viewLeader.affiliation}</span>
+                      )}
+                      {viewLeader.hasPortalAccess && viewLeader.portalRole && (
+                        <span className="block text-xs text-blue-700 font-medium mt-1">
+                          Portal Access: {viewLeader.portalRole}
+                        </span>
                       )}
                     </>
                   ) : (

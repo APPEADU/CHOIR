@@ -96,6 +96,8 @@
         "committee": { "type": "string", "maxLength": 120 },
         "isExternal": { "type": "boolean" },
         "affiliation": { "type": "string", "maxLength": 140 },
+        "hasPortalAccess": { "type": "boolean" },
+        "portalRole": { "type": "string", "maxLength": 80 },
         "isDemo": { "type": "boolean" }
       },
       "required": ["position", "officerName", "status", "termStart"]
@@ -494,11 +496,28 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["email", "memberDocId", "membershipId", "status"]
+    },
+    "ExternalAccessEmail": {
+      "title": "Approved Non-Member Executive Email",
+      "description": "Admin-managed allowlist of non-member executives (e.g. Music Director, Elder in Charge) allowed to sign in with a pre-assigned non-admin portal role without being added to the Membership Register.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Active", "Inactive", "Suspended"] },
+        "position": { "type": "string", "maxLength": 100 },
+        "affiliation": { "type": "string", "maxLength": 140 },
+        "leadershipId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "fullName", "role", "status"]
     }
   },
   "firestore": {
     "/users/{uid}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User accounts and RBAC roles." },
     "/registeredEmails/{emailId}": { "schema": { "$ref": "#/entities/RegisteredEmail" }, "description": "Minimal allowlist of registered member emails allowed to sign in." },
+    "/externalAccessEmails/{emailId}": { "schema": { "$ref": "#/entities/ExternalAccessEmail" }, "description": "Admin-approved non-member executive emails with pre-assigned non-admin roles." },
     "/members/{memberId}": { "schema": { "$ref": "#/entities/Member" }, "description": "Private full choir membership records." },
     "/memberDirectory/{memberId}": { "schema": { "$ref": "#/entities/MemberDirectoryEntry" }, "description": "Non-PII directory projection for photo gallery." },
     "/leadershipAppointments/{id}": { "schema": { "$ref": "#/entities/LeadershipAppointment" }, "description": "Current and historical choir leadership." },

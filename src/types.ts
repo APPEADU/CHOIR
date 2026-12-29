@@ -29,6 +29,17 @@ export interface UserAccount {
   updatedAt?: string;
 }
 
+export interface ExternalAccessEmail {
+  email: string;
+  fullName: string;
+  role: Exclude<UserRole, 'System Administrator'>;
+  status: 'Active' | 'Inactive' | 'Suspended';
+  position?: string;
+  affiliation?: string;
+  leadershipId?: string;
+  updatedAt?: string;
+}
+
 export interface ChoirMember {
   id: string;
   membershipId: string;
@@ -80,6 +91,8 @@ export interface LeadershipAppointment {
   committee?: string;
   isExternal?: boolean;
   affiliation?: string;
+  hasPortalAccess?: boolean;
+  portalRole?: UserRole;
   isDemo?: boolean;
 }
 

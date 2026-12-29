@@ -159,6 +159,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         let initialMembershipId = '';
+        let initialRole: UserAccount['role'] = isBootstrap ? 'System Administrator' : 'General Member';
+        let initialDisplayName = u.displayName || normalizedEmail?.split('@')[0] || 'Choir Member';
 
         if (!isBootstrap) {
           if (!normalizedEmail || !u.emailVerified || !isValidEmailFormat(normalizedEmail)) {
@@ -169,50 +171,84 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setRouteState('home');
             return {
               allowed: false,
-              error: 'Access denied. Only verified email addresses registered in the AESDAC Choir Membership Register can sign in.',
+              error: 'Access denied. Only verified emails in the Membership Register or approved Non-Member Executives can sign in.',
             };
           }
 
-          let regSnap;
+          // Check Admin-approved Non-Member Executive allowlist first
+          let extSnap;
           try {
-            regSnap = await getDoc(doc(db, 'registeredEmails', normalizedEmail));
+            extSnap = await getDoc(doc(db, 'externalAccessEmails', normalizedEmail));
           } catch {
-            regSnap = null;
+            extSnap = null;
           }
 
-          if (!regSnap || !regSnap.exists()) {
-            await signOut(auth);
-            setActualUserAccount(null);
-            setPreviewRoleState(null);
-            setLinkedMember(null);
-            setRouteState('home');
-            return {
-              allowed: false,
-              error: `Access denied. "${normalizedEmail}" is not yet registered in the AESDAC Choir Membership Register. Please ask the Choir Secretary to register your email first.`,
+          if (extSnap && extSnap.exists()) {
+            const extData = extSnap.data() as {
+              status?: string;
+              role?: UserAccount['role'];
+              fullName?: string;
             };
-          }
+            if (extData.status !== 'Active') {
+              await signOut(auth);
+              setActualUserAccount(null);
+              setPreviewRoleState(null);
+              setLinkedMember(null);
+              setRouteState('home');
+              return {
+                allowed: false,
+                error: `Access denied. The external executive access for "${normalizedEmail}" is currently marked as ${extData.status || 'Inactive'}. Contact the Choir Administrator.`,
+              };
+            }
+            if (extData.role && extData.role !== 'System Administrator') {
+              initialRole = extData.role;
+            }
+            if (extData.fullName) {
+              initialDisplayName = extData.fullName;
+            }
+          } else {
+            // Fall back to regular Choir Membership Register allowlist
+            let regSnap;
+            try {
+              regSnap = await getDoc(doc(db, 'registeredEmails', normalizedEmail));
+            } catch {
+              regSnap = null;
+            }
 
-          const regData = regSnap.data() as { status?: string; membershipId?: string };
-          if (regData.status !== 'Active') {
-            await signOut(auth);
-            setActualUserAccount(null);
-            setPreviewRoleState(null);
-            setLinkedMember(null);
-            setRouteState('home');
-            return {
-              allowed: false,
-              error: `Access denied. The membership record for "${normalizedEmail}" is currently marked as ${regData.status || 'Inactive'}. Contact the Choir Secretary for assistance.`,
-            };
-          }
+            if (!regSnap || !regSnap.exists()) {
+              await signOut(auth);
+              setActualUserAccount(null);
+              setPreviewRoleState(null);
+              setLinkedMember(null);
+              setRouteState('home');
+              return {
+                allowed: false,
+                error: `Access denied. "${normalizedEmail}" is not in the Membership Register or approved as a Non-Member Executive. Please contact the Choir Secretary or System Administrator.`,
+              };
+            }
 
-          initialMembershipId = regData.membershipId || '';
+            const regData = regSnap.data() as { status?: string; membershipId?: string };
+            if (regData.status !== 'Active') {
+              await signOut(auth);
+              setActualUserAccount(null);
+              setPreviewRoleState(null);
+              setLinkedMember(null);
+              setRouteState('home');
+              return {
+                allowed: false,
+                error: `Access denied. The membership record for "${normalizedEmail}" is currently marked as ${regData.status || 'Inactive'}. Contact the Choir Secretary for assistance.`,
+              };
+            }
+
+            initialMembershipId = regData.membershipId || '';
+          }
         }
 
         account = {
           uid: u.uid,
           email: normalizedEmail || u.email || '',
-          displayName: u.displayName || normalizedEmail?.split('@')[0] || 'Choir Member',
-          role: isBootstrap ? 'System Administrator' : 'General Member',
+          displayName: initialDisplayName,
+          role: initialRole,
           status: 'active',
           ...(initialMembershipId ? { membershipId: initialMembershipId } : {}),
           photoUrl: u.photoURL || '',
