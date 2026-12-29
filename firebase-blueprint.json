@@ -94,6 +94,8 @@
         "status": { "type": "string", "enum": ["Current", "Historical", "Transitioned"] },
         "responsibilities": { "type": "string", "maxLength": 800 },
         "committee": { "type": "string", "maxLength": 120 },
+        "isExternal": { "type": "boolean" },
+        "affiliation": { "type": "string", "maxLength": 140 },
         "isDemo": { "type": "boolean" }
       },
       "required": ["position", "officerName", "status", "termStart"]

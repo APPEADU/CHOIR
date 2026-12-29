@@ -274,6 +274,8 @@ service cloud.firestore {
         isOptStr(d, 'termEnd', 20) &&
         isOptStr(d, 'responsibilities', 1000) &&
         isOptStr(d, 'committee', 120) &&
+        isOptBool(d, 'isExternal') &&
+        isOptStr(d, 'affiliation', 140) &&
         isOptBool(d, 'isDemo');
     }
 

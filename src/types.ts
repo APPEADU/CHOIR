@@ -78,6 +78,8 @@ export interface LeadershipAppointment {
   status: 'Current' | 'Historical' | 'Transitioned';
   responsibilities?: string;
   committee?: string;
+  isExternal?: boolean;
+  affiliation?: string;
   isDemo?: boolean;
 }
 

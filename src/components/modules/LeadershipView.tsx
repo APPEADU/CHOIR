@@ -30,6 +30,8 @@ const BLANK: Omit<LeadershipAppointment, 'id'> = {
   status: 'Current',
   responsibilities: '',
   committee: 'Executive Committee',
+  isExternal: false,
+  affiliation: '',
 };
 
 interface ExistingPhotoOption {
@@ -145,10 +147,13 @@ export function LeadershipView() {
 
   // Resolve a leader's profile photo automatically from linked member/user records
   const resolveOfficerPhoto = (
-    target: Pick<LeadershipAppointment, 'photoUrl' | 'membershipId' | 'officerName' | 'position'>
+    target: Pick<LeadershipAppointment, 'photoUrl' | 'membershipId' | 'officerName' | 'position' | 'isExternal'>
   ): { url: string; source: string } => {
     if (target.photoUrl) {
       return { url: target.photoUrl, source: '' };
+    }
+    if (target.isExternal) {
+      return { url: '', source: '' };
     }
     const idNorm = (target.membershipId || '').trim().toUpperCase();
     const nameNorm = (target.officerName || '').trim().toLowerCase();
@@ -226,9 +231,21 @@ export function LeadershipView() {
     try {
       const id = editingId || safeDocId('lead');
       const resolved = resolveOfficerPhoto(form);
-      const payload = { ...form, photoUrl: form.photoUrl || resolved.url || '' };
+      const isExternal = Boolean(form.isExternal);
+      const payload = {
+        ...form,
+        isExternal,
+        membershipId: isExternal ? '' : (form.membershipId || '').trim(),
+        affiliation: isExternal ? (form.affiliation || '').trim() : '',
+        photoUrl: form.photoUrl || resolved.url || '',
+      };
       await setDoc(doc(db, 'leadershipAppointments', id), payload, { merge: true });
-      await logAudit('Leadership', editingId ? 'Updated Appointment' : 'Added Appointment', `${form.position}: ${form.officerName}`, userAccount?.displayName);
+      await logAudit(
+        'Leadership',
+        editingId ? 'Updated Appointment' : 'Added Appointment',
+        `${form.position}: ${form.officerName}${isExternal ? ' (Non-Member Executive)' : ''}`,
+        userAccount?.displayName
+      );
       setModalOpen(false);
       notify('Leadership appointment saved.', 'success');
       await load();
@@ -332,7 +349,14 @@ export function LeadershipView() {
                       <h3 className="text-base font-serif font-semibold text-slate-900 group-hover:text-[#1D4ED8] transition-colors truncate">
                         {item.officerName}
                       </h3>
-                      <div className="text-xs text-slate-500 mt-0.5 truncate">{item.committee || 'Executive'}</div>
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">
+                        {item.committee || 'Executive'}
+                        {item.isExternal && (
+                          <span className="text-amber-700 font-medium">
+                            {' · '}Non-Member{item.affiliation ? ` (${item.affiliation})` : ''}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                   <TextStatus status={item.status} />
@@ -369,6 +393,8 @@ export function LeadershipView() {
                               status: item.status,
                               responsibilities: item.responsibilities || '',
                               committee: item.committee || '',
+                              isExternal: Boolean(item.isExternal),
+                              affiliation: item.affiliation || '',
                             });
                             setPhotoSourceNote(item.photoUrl ? '' : existing.source);
                             setModalOpen(true);
@@ -420,7 +446,7 @@ export function LeadershipView() {
                   </button>
                 )}
               </div>
-              {existingPhotoOptions.length > 0 && (
+              {!form.isExternal && existingPhotoOptions.length > 0 && (
                 <div>
                   <select
                     value={
@@ -454,41 +480,113 @@ export function LeadershipView() {
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
+              <label className={labelClass}>Executive Type *</label>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      isExternal: false,
+                      affiliation: '',
+                    }))
+                  }
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    !form.isExternal
+                      ? 'bg-gradient-to-r from-[#12326B] to-[#2563EB] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white/70'
+                  }`}
+                >
+                  Choir Member
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForm((prev) => ({
+                      ...prev,
+                      isExternal: true,
+                      membershipId: '',
+                    }));
+                    setPhotoSourceNote((note) =>
+                      note.startsWith('Linked from') ? '' : note
+                    );
+                  }}
+                  className={`px-3 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    form.isExternal
+                      ? 'bg-gradient-to-r from-[#B45309] to-[#D97706] text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-white/70'
+                  }`}
+                >
+                  Non-Member / External
+                </button>
+              </div>
+              {form.isExternal && (
+                <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-2">
+                  Recorded in Leadership only — this executive will not be added to the Membership Register.
+                </p>
+              )}
+            </div>
+            <div className="sm:col-span-2">
               <label className={labelClass}>Position / Office *</label>
               <input
                 required
                 value={form.position}
                 onChange={(e) => setForm({ ...form, position: e.target.value })}
-                placeholder="e.g. Choir Secretary"
+                placeholder="e.g. Choir Secretary or Elder in Charge"
                 className={inputClass}
               />
             </div>
-            <MemberSelect
-              label="Officer Name"
-              idLabel="Membership ID"
-              nameValue={form.officerName}
-              idValue={form.membershipId || ''}
-              allowCustom
-              onSelect={(m) => {
-                const candidate = resolveOfficerPhoto({
-                  photoUrl: m.photoUrl || '',
-                  membershipId: m.membershipId,
-                  officerName: m.fullName,
-                  position: form.position,
-                });
-                setForm((prev) => ({
-                  ...prev,
-                  officerName: m.fullName,
-                  membershipId: m.membershipId,
-                  photoUrl: candidate.url || prev.photoUrl,
-                }));
-                if (m.photoUrl) {
-                  setPhotoSourceNote(`Linked from member profile (${m.fullName})`);
-                } else if (candidate.source) {
-                  setPhotoSourceNote(candidate.source);
-                }
-              }}
-            />
+            {form.isExternal ? (
+              <>
+                <div>
+                  <label className={labelClass}>Officer Name *</label>
+                  <input
+                    required
+                    value={form.officerName}
+                    onChange={(e) => setForm({ ...form, officerName: e.target.value })}
+                    placeholder="e.g. Pr. Kwame Mensah"
+                    className={inputClass}
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Affiliation / Church Role</label>
+                  <input
+                    value={form.affiliation || ''}
+                    onChange={(e) => setForm({ ...form, affiliation: e.target.value })}
+                    placeholder="e.g. Church Board, Patron, Advisor"
+                    className={inputClass}
+                  />
+                </div>
+              </>
+            ) : (
+              <MemberSelect
+                label="Officer Name"
+                idLabel="Membership ID"
+                nameValue={form.officerName}
+                idValue={form.membershipId || ''}
+                allowCustom
+                onSelect={(m) => {
+                  const candidate = resolveOfficerPhoto({
+                    photoUrl: m.photoUrl || '',
+                    membershipId: m.membershipId,
+                    officerName: m.fullName,
+                    position: form.position,
+                    isExternal: false,
+                  });
+                  setForm((prev) => ({
+                    ...prev,
+                    officerName: m.fullName,
+                    membershipId: m.membershipId,
+                    photoUrl: candidate.url || prev.photoUrl,
+                  }));
+                  if (m.photoUrl) {
+                    setPhotoSourceNote(`Linked from member profile (${m.fullName})`);
+                  } else if (candidate.source) {
+                    setPhotoSourceNote(candidate.source);
+                  }
+                }}
+              />
+            )}
             <div>
               <label className={labelClass}>Committee</label>
               <input value={form.committee} onChange={(e) => setForm({ ...form, committee: e.target.value })} className={inputClass} />
@@ -545,6 +643,12 @@ export function LeadershipView() {
                   <h3 className="text-2xl font-serif font-semibold text-white truncate mt-0.5">{viewLeader.officerName}</h3>
                   <div className="text-xs text-blue-100 mt-1 flex flex-wrap items-center gap-x-2">
                     <span>{viewLeader.committee || 'Executive Committee'}</span>
+                    {viewLeader.isExternal && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#FDE68A]">Non-Member Executive</span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-emerald-300">{viewLeader.status}</span>
                   </div>
@@ -558,8 +662,21 @@ export function LeadershipView() {
                 <dd className="text-slate-900 font-medium mt-1">{viewLeader.position}</dd>
               </div>
               <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-3.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Membership ID</dt>
-                <dd className="text-slate-900 font-mono font-medium mt-1">{viewLeader.membershipId || '—'}</dd>
+                <dt className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
+                  {viewLeader.isExternal ? 'Membership Status' : 'Membership ID'}
+                </dt>
+                <dd className="text-slate-900 font-medium mt-1">
+                  {viewLeader.isExternal ? (
+                    <>
+                      <span>Non-Member / External Executive</span>
+                      {viewLeader.affiliation && (
+                        <span className="block text-xs text-slate-500 mt-0.5">{viewLeader.affiliation}</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="font-mono">{viewLeader.membershipId || '—'}</span>
+                  )}
+                </dd>
               </div>
               <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-3.5">
                 <dt className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Committee</dt>
