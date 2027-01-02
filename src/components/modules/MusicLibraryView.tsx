@@ -27,13 +27,15 @@ import {
   EyeOff,
   Loader2,
   Image as ImageIcon,
+  Music2,
   X,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { MUSIC_CATEGORIES, ROLE_GROUPS } from '../../lib/constants';
-import { MusicResource } from '../../types';
+import { MusicResource, VoiceCategory } from '../../types';
 import { canAccess, compressImageFile, logAudit, safeDocId } from '../../lib/utils';
+import { InlineMediaPlayer, SATB_VOICES, VOICE_THEME, isSafeHttpUrl } from '../MediaPlayer';
 import {
   EmptyState,
   Modal,
@@ -64,8 +66,48 @@ const BLANK: Omit<MusicResource, 'id'> = {
   scoreImageName: '',
   audioUrl: '',
   videoUrl: '',
+  audioByVoice: {},
+  videoByVoice: {},
   approved: true,
 };
+
+type MediaTab = 'Full' | VoiceCategory;
+
+function cleanVoiceMap(
+  raw?: Partial<Record<VoiceCategory, string>>
+): Partial<Record<VoiceCategory, string>> {
+  const cleaned: Partial<Record<VoiceCategory, string>> = {};
+  if (!raw) return cleaned;
+  for (const voice of SATB_VOICES) {
+    const val = (raw[voice] || '').trim().slice(0, 500);
+    if (val) cleaned[voice] = val;
+  }
+  return cleaned;
+}
+
+function getDefaultMediaTab(
+  generalUrl: string | undefined,
+  byVoice: Partial<Record<VoiceCategory, string>> | undefined,
+  memberVoice?: VoiceCategory
+): MediaTab {
+  if (memberVoice && byVoice?.[memberVoice]) return memberVoice;
+  if (generalUrl) return 'Full';
+  const firstVoice = SATB_VOICES.find((v) => Boolean(byVoice?.[v]));
+  return firstVoice || 'Full';
+}
+
+function countTracks(
+  generalUrl: string | undefined,
+  byVoice: Partial<Record<VoiceCategory, string>> | undefined
+): number {
+  let count = generalUrl && generalUrl.trim() ? 1 : 0;
+  if (byVoice) {
+    for (const v of SATB_VOICES) {
+      if (byVoice[v] && byVoice[v]!.trim()) count += 1;
+    }
+  }
+  return count;
+}
 
 async function compressSheetImage(file: File): Promise<string> {
   const attempts: Array<[number, number]> = [
@@ -118,12 +160,14 @@ function base64ToPdfBlobUrl(base64: string): string {
 }
 
 export function MusicLibraryView() {
-  const { userAccount, notify } = useApp();
+  const { userAccount, linkedMember, notify } = useApp();
   const isStaff = canAccess(userAccount?.role, ROLE_GROUPS.musicStaff);
+  const memberVoice = linkedMember?.voiceCategory;
 
   const [songs, setSongs] = useState<MusicResource[]>([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
+  const [voiceFilter, setVoiceFilter] = useState<'All' | 'MyVoice' | VoiceCategory>('All');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingSong, setEditingSong] = useState<MusicResource | null>(null);
@@ -145,12 +189,17 @@ export function MusicLibraryView() {
   const [processingImage, setProcessingImage] = useState(false);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
-  // PDF & Image viewer/download state (Detail modal)
+  // SATB audio/video validation error
+  const [mediaError, setMediaError] = useState('');
+
+  // PDF, Image & Media viewer/download state (Detail modal)
   const [pdfBlobUrl, setPdfBlobUrl] = useState('');
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfLoadError, setPdfLoadError] = useState('');
   const [showPdfPreview, setShowPdfPreview] = useState(false);
   const [showImagePreview, setShowImagePreview] = useState(true);
+  const [activeAudioTab, setActiveAudioTab] = useState<MediaTab>('Full');
+  const [activeVideoTab, setActiveVideoTab] = useState<MediaTab>('Full');
 
   const load = async () => {
     setLoading(true);
@@ -191,6 +240,7 @@ export function MusicLibraryView() {
     setRemoveExistingPdf(false);
     setPdfError('');
     setImageError('');
+    setMediaError('');
     setDragActive(false);
     setImageDragActive(false);
     setUploadStatus('');
@@ -200,11 +250,12 @@ export function MusicLibraryView() {
 
   const openAddModal = () => {
     setEditingSong(null);
-    setForm(BLANK);
+    setForm({ ...BLANK, audioByVoice: {}, videoByVoice: {} });
     setPdfFile(null);
     setRemoveExistingPdf(false);
     setPdfError('');
     setImageError('');
+    setMediaError('');
     setDragActive(false);
     setImageDragActive(false);
     setUploadStatus('');
@@ -228,18 +279,30 @@ export function MusicLibraryView() {
       scoreImageName: song.scoreImageName || '',
       audioUrl: song.audioUrl || '',
       videoUrl: song.videoUrl || '',
+      audioByVoice: { ...(song.audioByVoice || {}) },
+      videoByVoice: { ...(song.videoByVoice || {}) },
       approved: Boolean(song.approved),
     });
     setPdfFile(null);
     setRemoveExistingPdf(false);
     setPdfError('');
     setImageError('');
+    setMediaError('');
     setDragActive(false);
     setImageDragActive(false);
     setUploadStatus('');
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (imageInputRef.current) imageInputRef.current.value = '';
     setModalOpen(true);
+  };
+
+  const openSongDetail = (song: MusicResource) => {
+    setSelected(song);
+    setShowPdfPreview(false);
+    setShowImagePreview(true);
+    setPdfLoadError('');
+    setActiveAudioTab(getDefaultMediaTab(song.audioUrl, song.audioByVoice, memberVoice));
+    setActiveVideoTab(getDefaultMediaTab(song.videoUrl, song.videoByVoice, memberVoice));
   };
 
   const closeDetailModal = () => {
@@ -309,16 +372,41 @@ export function MusicLibraryView() {
       (s.language || '').toLowerCase().includes(q) ||
       (s.scoreFileName || '').toLowerCase().includes(q);
     const matchCat = categoryFilter === 'All' || s.category === categoryFilter;
-    return matchSearch && matchCat;
+    const targetVoice = voiceFilter === 'MyVoice' ? memberVoice : voiceFilter === 'All' ? undefined : voiceFilter;
+    const matchVoice =
+      !targetVoice ||
+      Boolean(s.audioByVoice?.[targetVoice] || s.videoByVoice?.[targetVoice]);
+    return matchSearch && matchCat && matchVoice;
   });
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || processingImage) return;
-    setSaving(true);
     setPdfError('');
     setImageError('');
+    setMediaError('');
 
+    const cleanedScoreUrl = (form.scoreUrl || '').trim().slice(0, 500);
+    const cleanedAudioUrl = (form.audioUrl || '').trim().slice(0, 500);
+    const cleanedVideoUrl = (form.videoUrl || '').trim().slice(0, 500);
+    const cleanedAudioByVoice = cleanVoiceMap(form.audioByVoice);
+    const cleanedVideoByVoice = cleanVoiceMap(form.videoByVoice);
+
+    const urlsToValidate: Array<[string, string]> = [
+      ['Sheet music URL', cleanedScoreUrl],
+      ['Full choir audio URL', cleanedAudioUrl],
+      ['Full choir video URL', cleanedVideoUrl],
+      ...SATB_VOICES.map((v): [string, string] => [`${v} audio URL`, cleanedAudioByVoice[v] || '']),
+      ...SATB_VOICES.map((v): [string, string] => [`${v} video URL`, cleanedVideoByVoice[v] || '']),
+    ];
+    for (const [label, value] of urlsToValidate) {
+      if (value && !isSafeHttpUrl(value)) {
+        setMediaError(`${label} must start with https:// or http://`);
+        return;
+      }
+    }
+
+    setSaving(true);
     const isEditing = Boolean(editingSong);
     const docId = editingSong ? editingSong.id : safeDocId('mus');
     const prevChunkCount = editingSong?.scoreChunkCount || 0;
@@ -399,11 +487,13 @@ export function MusicLibraryView() {
       setUploadStatus(isEditing ? 'Saving changes...' : 'Saving song...');
       const payload: Record<string, unknown> = {
         ...form,
-        scoreUrl: (form.scoreUrl || '').trim().slice(0, 500),
+        scoreUrl: cleanedScoreUrl,
         scoreImageUrl: form.scoreImageUrl || '',
         scoreImageName: form.scoreImageUrl ? (form.scoreImageName || '').slice(0, 200) : '',
-        audioUrl: (form.audioUrl || '').trim().slice(0, 500),
-        videoUrl: (form.videoUrl || '').trim().slice(0, 500),
+        audioUrl: cleanedAudioUrl,
+        videoUrl: cleanedVideoUrl,
+        audioByVoice: cleanedAudioByVoice,
+        videoByVoice: cleanedVideoByVoice,
         ...scoreMeta,
         createdAt: editingSong?.createdAt || now,
         updatedAt: now,
@@ -538,7 +628,7 @@ export function MusicLibraryView() {
         }
       />
 
-      <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-sm">
+      <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col md:flex-row gap-3 shadow-sm">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
           <input
@@ -548,11 +638,24 @@ export function MusicLibraryView() {
             className={`${inputClass} pl-9`}
           />
         </div>
-        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} sm:w-56`}>
+        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={`${inputClass} md:w-52`}>
           <option value="All">All Categories</option>
           {MUSIC_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
+            </option>
+          ))}
+        </select>
+        <select
+          value={voiceFilter}
+          onChange={(e) => setVoiceFilter(e.target.value as 'All' | 'MyVoice' | VoiceCategory)}
+          className={`${inputClass} md:w-48`}
+        >
+          <option value="All">All Voices</option>
+          {memberVoice && <option value="MyVoice">My Voice ({memberVoice})</option>}
+          {SATB_VOICES.map((v) => (
+            <option key={v} value={v}>
+              {v} Tracks
             </option>
           ))}
         </select>
@@ -563,13 +666,21 @@ export function MusicLibraryView() {
       ) : filtered.length === 0 ? (
         <EmptyState
           title="No Music Resources Found"
-          description="The Choir Librarian and Music Director can upload approved songs, PDF sheet music, and lyrics here."
+          description={
+            voiceFilter !== 'All'
+              ? 'No songs have practice audio or video uploaded for the selected voice yet.'
+              : 'The Choir Librarian and Music Director can upload approved songs, PDF sheet music, and lyrics here.'
+          }
         />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((s, idx) => {
             const hasPdf = Boolean((s.scoreChunkCount && s.scoreChunkCount > 0) || s.scoreUrl);
             const hasImage = Boolean(s.scoreImageUrl);
+            const audioCount = countTracks(s.audioUrl, s.audioByVoice);
+            const videoCount = countTracks(s.videoUrl, s.videoByVoice);
+            const myAudio = Boolean(memberVoice && s.audioByVoice?.[memberVoice]);
+            const myVideo = Boolean(memberVoice && s.videoByVoice?.[memberVoice]);
             const cardThemes = [
               { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
               { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
@@ -595,29 +706,49 @@ export function MusicLibraryView() {
                     <div className="text-xs text-slate-600 mt-2">
                       Arrangement: <span className="font-medium text-slate-800">{s.voiceArrangements || 'SATB'}</span> · Level: {s.difficulty || 'Intermediate'}
                     </div>
+                    {memberVoice && (myAudio || myVideo) && (
+                      <div className={`mt-3 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-between gap-2 ${VOICE_THEME[memberVoice].badge}`}>
+                        <span className="inline-flex items-center gap-1.5 truncate">
+                          <Music2 className="w-3.5 h-3.5 shrink-0" />
+                          My Part ({memberVoice}): {[myAudio ? 'Audio' : '', myVideo ? 'Video' : ''].filter(Boolean).join(' & ')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openSongDetail(s)}
+                          className="underline hover:opacity-80 shrink-0 cursor-pointer"
+                        >
+                          Play
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-200/70">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                       <button
-                        onClick={() => {
-                          setSelected(s);
-                          setShowPdfPreview(false);
-                          setShowImagePreview(true);
-                          setPdfLoadError('');
-                        }}
+                        onClick={() => openSongDetail(s)}
                         className={`inline-flex items-center gap-1.5 text-xs font-semibold ${theme.accent} hover:underline cursor-pointer`}
                       >
-                        <BookOpen className="w-3.5 h-3.5 shrink-0" /> View Lyrics & Files
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" /> Open
                       </button>
                       {hasPdf && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700" title="PDF sheet music attached">
                           <FileText className="w-3 h-3 shrink-0" /> PDF
                         </span>
                       )}
                       {hasImage && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700" title="Sheet music picture attached">
                           <ImageIcon className="w-3 h-3 shrink-0" /> IMG
+                        </span>
+                      )}
+                      {audioCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-700" title={`${audioCount} audio track(s)`}>
+                          <Headphones className="w-3 h-3 shrink-0" /> {audioCount}
+                        </span>
+                      )}
+                      {videoCount > 0 && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700" title={`${videoCount} video recording(s)`}>
+                          <Video className="w-3 h-3 shrink-0" /> {videoCount}
                         </span>
                       )}
                     </div>
@@ -902,7 +1033,7 @@ export function MusicLibraryView() {
               </div>
             </div>
 
-            <div>
+            <div className="sm:col-span-2">
               <label className={labelClass}>PDF Score URL (Optional)</label>
               <input
                 value={form.scoreUrl}
@@ -911,24 +1042,95 @@ export function MusicLibraryView() {
                 className={inputClass}
               />
             </div>
-            <div>
-              <label className={labelClass}>Audio Recording URL</label>
-              <input
-                value={form.audioUrl}
-                onChange={(e) => setForm({ ...form, audioUrl: e.target.value })}
-                placeholder="https://..."
-                className={inputClass}
-              />
+
+            {/* Audio Practice Tracks (Full Choir + SATB) */}
+            <div className="sm:col-span-2 rounded-xl border border-indigo-200/80 bg-gradient-to-br from-[#EEF2FF]/70 via-white to-[#F8FAFF] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#122B56]">
+                  <Headphones className="w-4 h-4 text-indigo-700" />
+                  Audio Practice Tracks (Full Choir & SATB)
+                </div>
+                <span className="text-[11px] text-slate-500">MP3/M4A, Google Drive, or YouTube links</span>
+              </div>
+              <div>
+                <label className={labelClass}>Full Choir / General Audio URL</label>
+                <input
+                  value={form.audioUrl}
+                  onChange={(e) => setForm({ ...form, audioUrl: e.target.value })}
+                  placeholder="https://... (Full SATB recording)"
+                  className={inputClass}
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {SATB_VOICES.map((voice) => (
+                  <div key={`audio-${voice}`}>
+                    <label className={`flex items-center gap-1.5 text-xs font-semibold mb-1 ${VOICE_THEME[voice].text}`}>
+                      <span className={`w-2 h-2 rounded-full ${VOICE_THEME[voice].dot}`} />
+                      {voice} Audio URL
+                    </label>
+                    <input
+                      value={form.audioByVoice?.[voice] || ''}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          audioByVoice: { ...(prev.audioByVoice || {}), [voice]: e.target.value },
+                        }))
+                      }
+                      placeholder={`https://... (${voice} part)`}
+                      className={inputClass}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="sm:col-span-2">
-              <label className={labelClass}>Video URL</label>
-              <input
-                value={form.videoUrl}
-                onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
-                placeholder="https://youtube.com/..."
-                className={inputClass}
-              />
+
+            {/* Video Practice Recordings (Full Choir + SATB) */}
+            <div className="sm:col-span-2 rounded-xl border border-rose-200/80 bg-gradient-to-br from-[#FFF1F2]/60 via-white to-[#FFF8F9] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#122B56]">
+                  <Video className="w-4 h-4 text-rose-700" />
+                  Video Practice Recordings (Full Choir & SATB)
+                </div>
+                <span className="text-[11px] text-slate-500">YouTube, Google Drive, or MP4 links</span>
+              </div>
+              <div>
+                <label className={labelClass}>Full Choir / General Video URL</label>
+                <input
+                  value={form.videoUrl}
+                  onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
+                  placeholder="https://youtube.com/... (Full choir video)"
+                  className={inputClass}
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {SATB_VOICES.map((voice) => (
+                  <div key={`video-${voice}`}>
+                    <label className={`flex items-center gap-1.5 text-xs font-semibold mb-1 ${VOICE_THEME[voice].text}`}>
+                      <span className={`w-2 h-2 rounded-full ${VOICE_THEME[voice].dot}`} />
+                      {voice} Video URL
+                    </label>
+                    <input
+                      value={form.videoByVoice?.[voice] || ''}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          videoByVoice: { ...(prev.videoByVoice || {}), [voice]: e.target.value },
+                        }))
+                      }
+                      placeholder={`https://... (${voice} video)`}
+                      className={inputClass}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
+
+            {mediaError && (
+              <div className="sm:col-span-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {mediaError}
+              </div>
+            )}
+
             <div className="sm:col-span-2">
               <label className={labelClass}>Lyrics</label>
               <textarea rows={5} value={form.lyrics} onChange={(e) => setForm({ ...form, lyrics: e.target.value })} className={inputClass} />
@@ -957,185 +1159,326 @@ export function MusicLibraryView() {
         </form>
       </Modal>
 
-      <Modal open={Boolean(selected)} onClose={closeDetailModal} title={selected?.title || ''}>
-        {selected && (
-          <div className="space-y-4">
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-              <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-2.5">
-                <dt className="text-[10px] uppercase tracking-wide font-semibold text-blue-700">Composer</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.composer}</dd>
-              </div>
-              <div className="rounded-xl border border-violet-200/80 bg-gradient-to-br from-[#F5F3FF] to-white p-2.5">
-                <dt className="text-[10px] uppercase tracking-wide font-semibold text-violet-700">Category</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.category}</dd>
-              </div>
-              <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-2.5">
-                <dt className="text-[10px] uppercase tracking-wide font-semibold text-emerald-700">Voices</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.voiceArrangements || 'SATB'}</dd>
-              </div>
-              <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-2.5">
-                <dt className="text-[10px] uppercase tracking-wide font-semibold text-amber-700">Language</dt>
-                <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.language || 'English'}</dd>
-              </div>
-            </dl>
+      <Modal open={Boolean(selected)} onClose={closeDetailModal} title={selected?.title || ''} maxWidth="max-w-3xl">
+        {selected && (() => {
+          const hasAnyAudio = countTracks(selected.audioUrl, selected.audioByVoice) > 0;
+          const hasAnyVideo = countTracks(selected.videoUrl, selected.videoByVoice) > 0;
+          const myVoiceAudio = memberVoice ? selected.audioByVoice?.[memberVoice] : undefined;
+          const myVoiceVideo = memberVoice ? selected.videoByVoice?.[memberVoice] : undefined;
+          const currentAudioUrl =
+            activeAudioTab === 'Full' ? selected.audioUrl : selected.audioByVoice?.[activeAudioTab];
+          const currentVideoUrl =
+            activeVideoTab === 'Full' ? selected.videoUrl : selected.videoByVoice?.[activeVideoTab];
 
-            {((selected.scoreChunkCount && selected.scoreChunkCount > 0) ||
-              selected.scoreImageUrl ||
-              selected.scoreUrl ||
-              selected.audioUrl ||
-              selected.videoUrl ||
-              isStaff) && (
-              <div className="flex flex-wrap gap-2">
-                {isStaff && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = selected;
-                      closeDetailModal();
-                      openEditModal(target);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-amber-50 text-amber-800 rounded-lg border border-amber-200 hover:bg-amber-100 cursor-pointer"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" /> Edit Resource
-                  </button>
-                )}
-                {selected.scoreImageUrl && (
-                  <>
+          return (
+            <div className="space-y-4">
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div className="rounded-xl border border-blue-200/80 bg-gradient-to-br from-[#EFF6FF] to-white p-2.5">
+                  <dt className="text-[10px] uppercase tracking-wide font-semibold text-blue-700">Composer</dt>
+                  <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.composer}</dd>
+                </div>
+                <div className="rounded-xl border border-violet-200/80 bg-gradient-to-br from-[#F5F3FF] to-white p-2.5">
+                  <dt className="text-[10px] uppercase tracking-wide font-semibold text-violet-700">Category</dt>
+                  <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.category}</dd>
+                </div>
+                <div className="rounded-xl border border-emerald-200/80 bg-gradient-to-br from-[#ECFDF5] to-white p-2.5">
+                  <dt className="text-[10px] uppercase tracking-wide font-semibold text-emerald-700">Voices</dt>
+                  <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.voiceArrangements || 'SATB'}</dd>
+                </div>
+                <div className="rounded-xl border border-amber-200/80 bg-gradient-to-br from-[#FFFBEB] to-white p-2.5">
+                  <dt className="text-[10px] uppercase tracking-wide font-semibold text-amber-700">Language</dt>
+                  <dd className="font-semibold text-slate-900 mt-0.5 truncate">{selected.language || 'English'}</dd>
+                </div>
+              </dl>
+
+              {/* Action Toolbar: Edit & Sheet Music */}
+              {((selected.scoreChunkCount && selected.scoreChunkCount > 0) ||
+                selected.scoreImageUrl ||
+                selected.scoreUrl ||
+                isStaff) && (
+                <div className="flex flex-wrap gap-2">
+                  {isStaff && (
                     <button
                       type="button"
-                      onClick={() => setShowImagePreview((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer"
+                      onClick={() => {
+                        const target = selected;
+                        closeDetailModal();
+                        openEditModal(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-amber-50 text-amber-800 rounded-lg border border-amber-200 hover:bg-amber-100 cursor-pointer"
                     >
-                      {showImagePreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      {showImagePreview ? 'Hide Picture' : 'Show Picture'}
+                      <Edit2 className="w-3.5 h-3.5" /> Edit Resource
                     </button>
-                    <a
-                      href={selected.scoreImageUrl}
-                      download={
-                        selected.scoreImageName ||
-                        `${selected.title.replace(/[^\w\s-]/g, '').trim() || 'sheet-music'}.jpg`
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
-                    >
-                      <Download className="w-3.5 h-3.5" /> Download Picture
-                    </a>
-                  </>
-                )}
-                {selected.scoreChunkCount && selected.scoreChunkCount > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={pdfLoading}
-                      onClick={() => handleTogglePreview(selected)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#122B56] text-white rounded-lg hover:bg-[#1B3E7A] cursor-pointer disabled:opacity-60"
-                    >
-                      {pdfLoading ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : showPdfPreview ? (
-                        <EyeOff className="w-3.5 h-3.5" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5" />
-                      )}
-                      {showPdfPreview ? 'Hide PDF' : 'Preview PDF'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pdfLoading}
-                      onClick={() => handleDownloadPdf(selected)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7] cursor-pointer disabled:opacity-60"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Download PDF
-                      {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
-                    </button>
-                    {pdfBlobUrl && (
+                  )}
+                  {selected.scoreImageUrl && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowImagePreview((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer"
+                      >
+                        {showImagePreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        {showImagePreview ? 'Hide Picture' : 'Show Picture'}
+                      </button>
                       <a
-                        href={pdfBlobUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        href={selected.scoreImageUrl}
+                        download={
+                          selected.scoreImageName ||
+                          `${selected.title.replace(/[^\w\s-]/g, '').trim() || 'sheet-music'}.jpg`
+                        }
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" /> Open in Tab
+                        <Download className="w-3.5 h-3.5" /> Download Picture
                       </a>
-                    )}
-                  </>
-                )}
-                {selected.scoreUrl && (
-                  <a
-                    href={selected.scoreUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
-                  >
-                    <FileText className="w-3.5 h-3.5" /> Open Sheet Music Link
-                  </a>
-                )}
-                {selected.audioUrl && (
-                  <a
-                    href={selected.audioUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
-                  >
-                    <Headphones className="w-3.5 h-3.5" /> Practice Audio
-                  </a>
-                )}
-                {selected.videoUrl && (
-                  <a
-                    href={selected.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
-                  >
-                    <Video className="w-3.5 h-3.5" /> Watch Video
-                  </a>
-                )}
-              </div>
-            )}
+                    </>
+                  )}
+                  {selected.scoreChunkCount && selected.scoreChunkCount > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={pdfLoading}
+                        onClick={() => handleTogglePreview(selected)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#122B56] text-white rounded-lg hover:bg-[#1B3E7A] cursor-pointer disabled:opacity-60"
+                      >
+                        {pdfLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : showPdfPreview ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                        {showPdfPreview ? 'Hide PDF' : 'Preview PDF'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pdfLoading}
+                        onClick={() => handleDownloadPdf(selected)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7] cursor-pointer disabled:opacity-60"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Download PDF
+                        {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
+                      </button>
+                      {pdfBlobUrl && (
+                        <a
+                          href={pdfBlobUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Open in Tab
+                        </a>
+                      )}
+                    </>
+                  )}
+                  {selected.scoreUrl && isSafeHttpUrl(selected.scoreUrl) && (
+                    <a
+                      href={selected.scoreUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> Open Sheet Music Link
+                    </a>
+                  )}
+                </div>
+              )}
 
-            {(selected.scoreFileName || selected.scoreImageName) && (
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
-                {selected.scoreFileName && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-emerald-700" />
-                    Attached PDF: <span className="font-medium text-slate-700">{selected.scoreFileName}</span>
-                    {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
-                  </span>
-                )}
-                {selected.scoreImageName && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-700" />
-                    Attached Picture: <span className="font-medium text-slate-700">{selected.scoreImageName}</span>
-                  </span>
-                )}
-              </div>
-            )}
+              {/* Highlighted My Voice Practice Card */}
+              {memberVoice && (myVoiceAudio || myVoiceVideo) && (
+                <div className={`rounded-xl border ${VOICE_THEME[memberVoice].border} bg-gradient-to-br ${VOICE_THEME[memberVoice].surface} p-4 space-y-3`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className={`flex items-center gap-2 text-xs font-semibold ${VOICE_THEME[memberVoice].text}`}>
+                      <Music2 className="w-4 h-4 shrink-0" />
+                      My Voice Practice — {memberVoice}
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-600">
+                      Linked to your registered voice
+                    </span>
+                  </div>
+                  {myVoiceAudio && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
+                        <Headphones className="w-3.5 h-3.5" /> {memberVoice} Audio Track
+                      </div>
+                      <InlineMediaPlayer
+                        url={myVoiceAudio}
+                        kind="audio"
+                        title={`${selected.title} — ${memberVoice} Audio`}
+                        compact
+                      />
+                    </div>
+                  )}
+                  {myVoiceVideo && (
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
+                        <Video className="w-3.5 h-3.5" /> {memberVoice} Video Recording
+                      </div>
+                      <InlineMediaPlayer
+                        url={myVoiceVideo}
+                        kind="video"
+                        title={`${selected.title} — ${memberVoice} Video`}
+                        compact
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
 
-            {pdfLoadError && <p className="text-xs text-red-600">{pdfLoadError}</p>}
+              {/* Audio Section (Full Choir & SATB) */}
+              {hasAnyAudio && (
+                <div className="rounded-xl border border-indigo-200/80 bg-gradient-to-br from-[#EEF2FF]/50 via-white to-[#F8FAFF] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#122B56]">
+                    <Headphones className="w-4 h-4 text-indigo-700" />
+                    Audio Practice Section (SATB)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['Full', ...SATB_VOICES] as MediaTab[]).map((tab) => {
+                      const url = tab === 'Full' ? selected.audioUrl : selected.audioByVoice?.[tab];
+                      const active = activeAudioTab === tab;
+                      const isMine = memberVoice && tab === memberVoice;
+                      const activeStyle =
+                        tab === 'Full'
+                          ? 'bg-[#122B56] text-white border-[#122B56]'
+                          : VOICE_THEME[tab].activeTab;
+                      const idleStyle =
+                        tab === 'Full'
+                          ? 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+                          : VOICE_THEME[tab].idleTab;
+                      return (
+                        <button
+                          key={`audio-tab-${tab}`}
+                          type="button"
+                          disabled={!url}
+                          onClick={() => setActiveAudioTab(tab)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            active ? activeStyle : idleStyle
+                          }`}
+                        >
+                          {tab === 'Full' ? 'Full Choir' : tab}
+                          {isMine ? ' (You)' : ''}
+                          {url && !active && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                tab === 'Full' ? 'bg-[#122B56]' : VOICE_THEME[tab].dot
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {currentAudioUrl ? (
+                    <InlineMediaPlayer
+                      url={currentAudioUrl}
+                      kind="audio"
+                      title={`${selected.title} — ${activeAudioTab === 'Full' ? 'Full Choir' : activeAudioTab} Audio`}
+                    />
+                  ) : (
+                    <p className="text-xs text-slate-500">No audio uploaded for this part yet.</p>
+                  )}
+                </div>
+              )}
 
-            {selected.scoreImageUrl && showImagePreview && (
-              <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-                <img
-                  src={selected.scoreImageUrl}
-                  alt={selected.scoreImageName || `${selected.title} sheet music picture`}
-                  className="w-full max-h-[520px] object-contain rounded-lg"
+              {/* Video Section (Full Choir & SATB) */}
+              {hasAnyVideo && (
+                <div className="rounded-xl border border-rose-200/80 bg-gradient-to-br from-[#FFF1F2]/50 via-white to-[#FFF8F9] p-4 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#122B56]">
+                    <Video className="w-4 h-4 text-rose-700" />
+                    Video Practice Section (SATB)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['Full', ...SATB_VOICES] as MediaTab[]).map((tab) => {
+                      const url = tab === 'Full' ? selected.videoUrl : selected.videoByVoice?.[tab];
+                      const active = activeVideoTab === tab;
+                      const isMine = memberVoice && tab === memberVoice;
+                      const activeStyle =
+                        tab === 'Full'
+                          ? 'bg-[#122B56] text-white border-[#122B56]'
+                          : VOICE_THEME[tab].activeTab;
+                      const idleStyle =
+                        tab === 'Full'
+                          ? 'bg-white text-slate-800 border-slate-200 hover:bg-slate-50'
+                          : VOICE_THEME[tab].idleTab;
+                      return (
+                        <button
+                          key={`video-tab-${tab}`}
+                          type="button"
+                          disabled={!url}
+                          onClick={() => setActiveVideoTab(tab)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                            active ? activeStyle : idleStyle
+                          }`}
+                        >
+                          {tab === 'Full' ? 'Full Choir' : tab}
+                          {isMine ? ' (You)' : ''}
+                          {url && !active && (
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full ${
+                                tab === 'Full' ? 'bg-[#122B56]' : VOICE_THEME[tab].dot
+                              }`}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {currentVideoUrl ? (
+                    <InlineMediaPlayer
+                      url={currentVideoUrl}
+                      kind="video"
+                      title={`${selected.title} — ${activeVideoTab === 'Full' ? 'Full Choir' : activeVideoTab} Video`}
+                    />
+                  ) : (
+                    <p className="text-xs text-slate-500">No video uploaded for this part yet.</p>
+                  )}
+                </div>
+              )}
+
+              {(selected.scoreFileName || selected.scoreImageName) && (
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                  {selected.scoreFileName && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                      Attached PDF: <span className="font-medium text-slate-700">{selected.scoreFileName}</span>
+                      {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
+                    </span>
+                  )}
+                  {selected.scoreImageName && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <ImageIcon className="w-3.5 h-3.5 text-blue-700" />
+                      Attached Picture: <span className="font-medium text-slate-700">{selected.scoreImageName}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {pdfLoadError && <p className="text-xs text-red-600">{pdfLoadError}</p>}
+
+              {selected.scoreImageUrl && showImagePreview && (
+                <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                  <img
+                    src={selected.scoreImageUrl}
+                    alt={selected.scoreImageName || `${selected.title} sheet music picture`}
+                    className="w-full max-h-[520px] object-contain rounded-lg"
+                  />
+                </div>
+              )}
+
+              {showPdfPreview && pdfBlobUrl && (
+                <iframe
+                  title={selected.scoreFileName || `${selected.title} Sheet Music`}
+                  src={pdfBlobUrl}
+                  className="w-full h-[460px] rounded-lg border border-slate-200 bg-white"
                 />
+              )}
+
+              <div className="bg-gradient-to-br from-[#FFFDF7] via-[#FBF9F5] to-[#F4F8FF] border border-amber-200/80 rounded-xl p-5 whitespace-pre-wrap font-serif text-base leading-relaxed text-slate-800 shadow-inner">
+                {selected.lyrics || 'No lyrics entered for this song yet.'}
               </div>
-            )}
-
-            {showPdfPreview && pdfBlobUrl && (
-              <iframe
-                title={selected.scoreFileName || `${selected.title} Sheet Music`}
-                src={pdfBlobUrl}
-                className="w-full h-[460px] rounded-lg border border-slate-200 bg-white"
-              />
-            )}
-
-            <div className="bg-gradient-to-br from-[#FFFDF7] via-[#FBF9F5] to-[#F4F8FF] border border-amber-200/80 rounded-xl p-5 whitespace-pre-wrap font-serif text-base leading-relaxed text-slate-800 shadow-inner">
-              {selected.lyrics || 'No lyrics entered for this song yet.'}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

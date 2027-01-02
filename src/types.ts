@@ -248,6 +248,8 @@ export interface MusicResource {
   scoreImageName?: string;
   audioUrl?: string;
   videoUrl?: string;
+  audioByVoice?: Partial<Record<VoiceCategory, string>>;
+  videoByVoice?: Partial<Record<VoiceCategory, string>>;
   approved: boolean;
   createdAt?: string;
   updatedAt?: string;

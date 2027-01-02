@@ -40,6 +40,8 @@ import {
   CalendarClock,
   Upload,
   Camera,
+  Headphones,
+  Video,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
@@ -52,12 +54,14 @@ import {
   ChoirMember,
   FinancialTransaction,
   MemberDue,
+  MusicResource,
   PaymentSubmission,
   Programme,
   Receipt,
   Rehearsal,
   Robe,
 } from '../../types';
+import { InlineMediaPlayer, VOICE_THEME } from '../MediaPlayer';
 import {
   Modal,
   PrimaryButton,
@@ -183,6 +187,8 @@ export function DashboardView() {
   const [myDues, setMyDues] = useState<MemberDue[]>([]);
   const [myReceipts, setMyReceipts] = useState<Receipt[]>([]);
   const [myPayments, setMyPayments] = useState<PaymentSubmission[]>([]);
+  const [practiceSongs, setPracticeSongs] = useState<MusicResource[]>([]);
+  const [activePractice, setActivePractice] = useState<{ songId: string; kind: 'audio' | 'video' } | null>(null);
 
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false);
@@ -261,7 +267,7 @@ export function DashboardView() {
         }
       }
 
-      const [maSnap, mdSnap, mrSnap, mpSnap] = await Promise.all([
+      const [maSnap, mdSnap, mrSnap, mpSnap, musSnap] = await Promise.all([
         getDocs(query(collection(db, 'attendance'), where('authUid', '==', userAccount.uid), limit(100))).catch(
           () => null
         ),
@@ -272,11 +278,18 @@ export function DashboardView() {
         getDocs(query(collection(db, 'payments'), where('authUid', '==', userAccount.uid), limit(50))).catch(
           () => null
         ),
+        getDocs(query(collection(db, 'musicResources'), where('approved', '==', true), limit(50))).catch(() => null),
       ]);
       if (maSnap) setMyAttendance(maSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<AttendanceRecord, 'id'>) })));
       if (mdSnap) setMyDues(mdSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MemberDue, 'id'>) })));
       if (mrSnap) setMyReceipts(mrSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Receipt, 'id'>) })));
       if (mpSnap) setMyPayments(mpSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PaymentSubmission, 'id'>) })));
+      if (musSnap)
+        setPracticeSongs(
+          musSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<MusicResource, 'id'>) }))
+            .sort((a, b) => a.title.localeCompare(b.title))
+        );
     } catch (err) {
       console.error('Dashboard load issue:', err);
     } finally {
@@ -428,6 +441,20 @@ export function DashboardView() {
   const outstandingDue = myDues.reduce((s, d) => s + Math.max(0, d.amountDue - d.amountPaid), 0);
   const upcomingProgrammes = programmes.filter((p) => p.status === 'Upcoming');
   const nextRehearsal = rehearsals.find((r) => r.status === 'Scheduled');
+
+  // Voice-linked practice tracks for the signed-in member
+  const memberVoice = linkedMember?.voiceCategory;
+  const voiceSpecificSongs = memberVoice
+    ? practiceSongs.filter(
+        (s) => Boolean(s.audioByVoice?.[memberVoice] || s.videoByVoice?.[memberVoice])
+      )
+    : [];
+  const generalMediaSongs = practiceSongs.filter(
+    (s) =>
+      !voiceSpecificSongs.some((vs) => vs.id === s.id) &&
+      Boolean(s.audioUrl || s.videoUrl)
+  );
+  const myPracticeList = [...voiceSpecificSongs, ...generalMediaSongs].slice(0, 4);
 
   if (loading) {
     return (
@@ -901,6 +928,120 @@ export function DashboardView() {
           </div>
         </div>
       </div>
+
+      {/* My Voice Practice Card (Linked to Member's Registered Voice) */}
+      {memberVoice && (
+        <div className={`bg-gradient-to-br ${VOICE_THEME[memberVoice].surface} border ${VOICE_THEME[memberVoice].border} rounded-2xl p-6 shadow-sm`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 className="text-lg font-serif font-semibold text-slate-900 flex items-center gap-2">
+                <Music2 className={`w-5 h-5 ${VOICE_THEME[memberVoice].text}`} />
+                My Voice Practice — {memberVoice}
+              </h3>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Audio and video tracks linked directly to your registered {memberVoice} voice part
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRoute('music')}
+              className={`text-xs font-semibold ${VOICE_THEME[memberVoice].text} hover:underline inline-flex items-center gap-1 cursor-pointer`}
+            >
+              Open Music Library <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {myPracticeList.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 px-4 py-5 text-center text-xs text-slate-600">
+              No {memberVoice} practice audio or video tracks have been uploaded yet. Visit the Music Library to check lyrics and sheet music.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {myPracticeList.map((song) => {
+                const voiceAudio = song.audioByVoice?.[memberVoice];
+                const voiceVideo = song.videoByVoice?.[memberVoice];
+                const audioUrl = voiceAudio || song.audioUrl;
+                const videoUrl = voiceVideo || song.videoUrl;
+                const isVoiceAudio = Boolean(voiceAudio);
+                const isVoiceVideo = Boolean(voiceVideo);
+                const audioOpen = activePractice?.songId === song.id && activePractice.kind === 'audio';
+                const videoOpen = activePractice?.songId === song.id && activePractice.kind === 'video';
+
+                return (
+                  <div
+                    key={song.id}
+                    className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 truncate">{song.title}</div>
+                        <div className="text-xs text-slate-500 mt-0.5 truncate">
+                          {song.composer} · {song.category}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {audioUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePractice(audioOpen ? null : { songId: song.id, kind: 'audio' })
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                              audioOpen
+                                ? VOICE_THEME[memberVoice].activeTab
+                                : VOICE_THEME[memberVoice].idleTab
+                            }`}
+                          >
+                            <Headphones className="w-3.5 h-3.5" />
+                            {isVoiceAudio ? `${memberVoice} Audio` : 'Full Choir Audio'}
+                          </button>
+                        )}
+                        {videoUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActivePractice(videoOpen ? null : { songId: song.id, kind: 'video' })
+                            }
+                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                              videoOpen
+                                ? 'bg-rose-700 text-white border-rose-700'
+                                : 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50'
+                            }`}
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            {isVoiceVideo ? `${memberVoice} Video` : 'Full Choir Video'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {audioOpen && audioUrl && (
+                      <div className="pt-2 border-t border-slate-100">
+                        <InlineMediaPlayer
+                          url={audioUrl}
+                          kind="audio"
+                          title={`${song.title} — ${isVoiceAudio ? memberVoice : 'Full Choir'} Audio`}
+                          compact
+                        />
+                      </div>
+                    )}
+                    {videoOpen && videoUrl && (
+                      <div className="pt-2 border-t border-slate-100">
+                        <InlineMediaPlayer
+                          url={videoUrl}
+                          kind="video"
+                          title={`${song.title} — ${isVoiceVideo ? memberVoice : 'Full Choir'} Video`}
+                          compact
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Upcoming Programmes & Latest Announcements */}
       <div className="grid lg:grid-cols-2 gap-6">

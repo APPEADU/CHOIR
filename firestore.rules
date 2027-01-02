@@ -452,6 +452,17 @@ service cloud.firestore {
         isOptBool(d, 'isDemo');
     }
 
+    function isValidVoiceMediaMap(d, key) {
+      return !(key in d) || (
+        d[key] is map &&
+        d[key].keys().hasOnly(['Soprano', 'Alto', 'Tenor', 'Bass']) &&
+        isOptStr(d[key], 'Soprano', 500) &&
+        isOptStr(d[key], 'Alto', 500) &&
+        isOptStr(d[key], 'Tenor', 500) &&
+        isOptStr(d[key], 'Bass', 500)
+      );
+    }
+
     function isValidMusic(d) {
       return d.keys().hasAll(['title', 'composer', 'category', 'approved']) &&
         d.keys().size() <= 26 &&
@@ -472,6 +483,8 @@ service cloud.firestore {
         isOptStr(d, 'scoreImageName', 200) &&
         isOptStr(d, 'audioUrl', 500) &&
         isOptStr(d, 'videoUrl', 500) &&
+        isValidVoiceMediaMap(d, 'audioByVoice') &&
+        isValidVoiceMediaMap(d, 'videoByVoice') &&
         isOptStr(d, 'createdAt', 50) &&
         isOptStr(d, 'updatedAt', 50) &&
         isOptBool(d, 'isDemo');
