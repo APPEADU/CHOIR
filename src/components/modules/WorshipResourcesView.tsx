@@ -13,6 +13,7 @@ import {
   Hash,
   RefreshCw,
   Globe,
+  ShieldCheck,
 } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
@@ -28,6 +29,48 @@ import {
   GC_SPECIAL_DAYS_URL,
   GcEventCategory,
 } from '../../data/gcCalendar2027';
+import {
+  ADVENTIST_BELIEFS_URL,
+  BELIEF_CATEGORIES,
+  BeliefCategory,
+  FUNDAMENTAL_BELIEFS,
+} from '../../data/fundamentalBeliefs';
+
+const BELIEF_CATEGORY_THEMES: Record<
+  BeliefCategory,
+  { surface: string; bar: string; accent: string }
+> = {
+  God: {
+    surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80',
+    bar: 'from-[#1D4ED8] to-[#3B82F6]',
+    accent: 'text-blue-700',
+  },
+  Humanity: {
+    surface: 'from-[#F0FDFA] via-[#F7FEFC] to-white border-teal-200/80',
+    bar: 'from-[#0F766E] to-[#14B8A6]',
+    accent: 'text-teal-700',
+  },
+  Salvation: {
+    surface: 'from-[#FFF1F2] via-[#FFF8F9] to-white border-rose-200/80',
+    bar: 'from-[#BE123C] to-[#FB7185]',
+    accent: 'text-rose-700',
+  },
+  Church: {
+    surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80',
+    bar: 'from-[#6D28D9] to-[#8B5CF6]',
+    accent: 'text-violet-700',
+  },
+  'Daily Living': {
+    surface: 'from-[#ECFDF5] via-[#F5FDF9] to-white border-emerald-200/80',
+    bar: 'from-[#059669] to-[#10B981]',
+    accent: 'text-emerald-700',
+  },
+  Restoration: {
+    surface: 'from-[#FFFBEB] via-[#FFFDF5] to-white border-amber-200/80',
+    bar: 'from-[#B4842E] to-[#F59E0B]',
+    accent: 'text-amber-700',
+  },
+};
 
 const GC_CATEGORY_COLORS: Record<GcEventCategory, string> = {
   'Prayer & Revival': 'text-violet-700',
@@ -366,7 +409,7 @@ function getHymnaryUrl(num: number): string {
 
 export function WorshipResourcesView() {
   const { setRoute } = useApp();
-  const [tab, setTab] = useState<'sabbath' | 'hymnal' | 'egw' | 'calendar'>('sabbath');
+  const [tab, setTab] = useState<'sabbath' | 'hymnal' | 'egw' | 'calendar' | 'beliefs'>('sabbath');
 
   // Sabbath School state
   const [ssLanguage, setSsLanguage] = useState<SsLanguage>('en');
@@ -401,6 +444,10 @@ export function WorshipResourcesView() {
   const [gcMonth, setGcMonth] = useState<number>(0); // 0 = All months
   const [gcCategory, setGcCategory] = useState<'All' | GcEventCategory>('All');
   const [gcUpcomingOnly, setGcUpcomingOnly] = useState(false);
+
+  // 28 Fundamental Beliefs state
+  const [beliefSearch, setBeliefSearch] = useState('');
+  const [beliefCategory, setBeliefCategory] = useState<'All' | BeliefCategory>('All');
 
   const resolveTwiCode = async (): Promise<string[]> => {
     const candidates: string[] = [];
@@ -714,11 +761,26 @@ export function WorshipResourcesView() {
     return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
   }, [filteredGcEvents]);
 
+  const filteredBeliefs = useMemo(() => {
+    const q = beliefSearch.trim().toLowerCase();
+    return FUNDAMENTAL_BELIEFS.filter((b) => {
+      if (beliefCategory !== 'All' && b.category !== beliefCategory) return false;
+      if (!q) return true;
+      return (
+        String(b.number).includes(q) ||
+        b.title.toLowerCase().includes(q) ||
+        b.category.toLowerCase().includes(q) ||
+        b.summary.toLowerCase().includes(q) ||
+        b.scriptures.toLowerCase().includes(q)
+      );
+    });
+  }, [beliefSearch, beliefCategory]);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sabbath School, Hymnal, E.G. White & GC Calendar"
-        subtitle="Read the Adult Sabbath School Study Guide daily, look up 1985 SDA Hymnal songs, explore Ellen G. White Estate books, and view the General Conference Calendar of Events."
+        title="Sabbath School, Hymnal, E.G. White & Beliefs"
+        subtitle="Read the Adult Sabbath School Study Guide, look up 1985 SDA Hymnal songs, explore Ellen G. White Estate books, view the GC Calendar, and study the 28 Fundamental Beliefs."
         actions={
           <>
             <a
@@ -794,6 +856,17 @@ export function WorshipResourcesView() {
         >
           <CalendarDays className="w-3.5 h-3.5" />
           GC Calendar of Events
+        </button>
+        <button
+          onClick={() => setTab('beliefs')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
+            tab === 'beliefs'
+              ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/70'
+          }`}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          28 Fundamental Beliefs
         </button>
       </div>
 
@@ -1477,7 +1550,7 @@ export function WorshipResourcesView() {
             </div>
           )}
         </div>
-      ) : (
+      ) : tab === 'calendar' ? (
         /* ---------------- GC CALENDAR OF EVENTS TAB ---------------- */
         <div className="space-y-6">
           {/* Banner: Next Upcoming Event & Quarterly Days of Prayer */}
@@ -1665,6 +1738,168 @@ export function WorshipResourcesView() {
               className="inline-flex items-center gap-1.5 font-semibold text-[#12326B] hover:underline shrink-0"
             >
               View on gc.adventist.org <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+        </div>
+      ) : (
+        /* ---------------- 28 FUNDAMENTAL BELIEFS TAB ---------------- */
+        <div className="space-y-6">
+          {/* Official Banner */}
+          <div className="bg-gradient-to-br from-[#0E244B] via-[#153977] to-[#1D4ED8] text-white rounded-2xl p-6 shadow-md border border-blue-400/30 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2 max-w-2xl">
+              <div className="text-xs uppercase tracking-[0.14em] text-[#FDE68A] font-semibold">
+                Seventh-day Adventist World Church · Official Statement
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-serif font-semibold">
+                The 28 Fundamental Beliefs
+              </h2>
+              <p className="text-sm text-blue-100 leading-relaxed">
+                Organized into six biblical themes—God, Humanity, Salvation, Church, Daily Living, and Restoration—these core teachings guide our faith, worship, and ministry.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <a
+                href={ADVENTIST_BELIEFS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg btn-primary-action"
+              >
+                Read Full Statements <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+
+          {/* Search & Category Filter */}
+          <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col sm:flex-row gap-3 shadow-sm">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
+              <input
+                value={beliefSearch}
+                onChange={(e) => setBeliefSearch(e.target.value)}
+                placeholder="Search by belief number, title, keyword, or Scripture (e.g., Sabbath, 20, Rev. 14)..."
+                className={`${inputClass} pl-9`}
+              />
+            </div>
+            <select
+              value={beliefCategory}
+              onChange={(e) => setBeliefCategory(e.target.value as 'All' | BeliefCategory)}
+              className={`${inputClass} sm:w-52`}
+            >
+              <option value="All">All Six Themes (28)</option>
+              {BELIEF_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Quick Theme Filter Row */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setBeliefCategory('All')}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer transition-colors ${
+                beliefCategory === 'All'
+                  ? 'bg-[#12326B] text-white border-[#12326B]'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+              }`}
+            >
+              All ({FUNDAMENTAL_BELIEFS.length})
+            </button>
+            {BELIEF_CATEGORIES.map((cat) => {
+              const count = FUNDAMENTAL_BELIEFS.filter((b) => b.category === cat).length;
+              const active = beliefCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setBeliefCategory(cat)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#12326B] text-white border-[#12326B]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50'
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Beliefs Grid */}
+          {filteredBeliefs.length === 0 ? (
+            <div className="bg-white border border-blue-200/80 rounded-xl p-8 text-center text-sm text-slate-600">
+              No beliefs matched your search. Try clearing the filter or browse all 28 on{' '}
+              <a
+                href={ADVENTIST_BELIEFS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-blue-700 hover:underline"
+              >
+                adventist.org/beliefs
+              </a>
+              .
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredBeliefs.map((belief) => {
+                const theme = BELIEF_CATEGORY_THEMES[belief.category];
+                return (
+                  <div
+                    key={belief.number}
+                    className={`bg-gradient-to-br ${theme.surface} border rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col justify-between`}
+                  >
+                    <div className={`h-1.5 bg-gradient-to-r ${theme.bar}`} />
+                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
+                          <span className={`font-semibold ${theme.accent}`}>{belief.category}</span>
+                          <span className={`font-mono font-bold ${theme.accent}`}>
+                            #{String(belief.number).padStart(2, '0')}
+                          </span>
+                        </div>
+                        <h3 className="text-lg font-serif font-semibold text-slate-900 leading-snug">
+                          {belief.title}
+                        </h3>
+                        <p className="text-xs text-slate-600 leading-relaxed mt-2">
+                          {belief.summary}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-200/70 space-y-2.5">
+                        <div className="text-[11px] font-medium text-slate-700">
+                          <span className="font-semibold text-slate-500">Key Texts: </span>
+                          {belief.scriptures}
+                        </div>
+                        <a
+                          href={ADVENTIST_BELIEFS_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`inline-flex items-center gap-1 text-xs font-semibold ${theme.accent} hover:underline`}
+                        >
+                          Read on adventist.org <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Source Footer */}
+          <div className="rounded-xl border border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-white to-[#FFFBEB] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <span>
+              Seventh-day Adventists accept the Bible as their only creed. Summaries above are provided for study and quick reference alongside the official statements.
+            </span>
+            <a
+              href={ADVENTIST_BELIEFS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#12326B] hover:underline shrink-0"
+            >
+              adventist.org/beliefs <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </div>
