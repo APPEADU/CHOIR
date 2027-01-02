@@ -244,10 +244,13 @@ export interface MusicResource {
   scoreFileSize?: number;
   scoreChunkCount?: number;
   scoreMimeType?: string;
+  scoreImageUrl?: string;
+  scoreImageName?: string;
   audioUrl?: string;
   videoUrl?: string;
   approved: boolean;
   createdAt?: string;
+  updatedAt?: string;
   isDemo?: boolean;
 }
 

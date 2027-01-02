@@ -18,6 +18,7 @@ import {
   Headphones,
   Video,
   Trash2,
+  Edit2,
   BookOpen,
   Upload,
   Download,
@@ -25,13 +26,14 @@ import {
   Eye,
   EyeOff,
   Loader2,
+  Image as ImageIcon,
   X,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { MUSIC_CATEGORIES, ROLE_GROUPS } from '../../lib/constants';
 import { MusicResource } from '../../types';
-import { canAccess, logAudit, safeDocId } from '../../lib/utils';
+import { canAccess, compressImageFile, logAudit, safeDocId } from '../../lib/utils';
 import {
   EmptyState,
   Modal,
@@ -47,6 +49,8 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024; // 5 MB
 const CHUNK_SIZE = 500_000; // 500 KB base64 text per chunk (safely under Firestore 1 MiB limit)
 const MAX_CHUNKS = 20;
 
+const MAX_IMAGE_DATA_URL_LEN = 340_000;
+
 const BLANK: Omit<MusicResource, 'id'> = {
   title: '',
   composer: '',
@@ -56,10 +60,31 @@ const BLANK: Omit<MusicResource, 'id'> = {
   voiceArrangements: 'SATB',
   lyrics: '',
   scoreUrl: '',
+  scoreImageUrl: '',
+  scoreImageName: '',
   audioUrl: '',
   videoUrl: '',
   approved: true,
 };
+
+async function compressSheetImage(file: File): Promise<string> {
+  const attempts: Array<[number, number]> = [
+    [1400, 0.82],
+    [1200, 0.72],
+    [1000, 0.64],
+    [850, 0.56],
+    [720, 0.5],
+  ];
+  let result = '';
+  for (const [maxDim, quality] of attempts) {
+    result = await compressImageFile(file, maxDim, quality);
+    if (result.length <= MAX_IMAGE_DATA_URL_LEN) return result;
+  }
+  if (result.length > MAX_IMAGE_DATA_URL_LEN) {
+    throw new Error('IMAGE_TOO_LARGE');
+  }
+  return result;
+}
 
 function formatFileSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '';
@@ -101,22 +126,31 @@ export function MusicLibraryView() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingSong, setEditingSong] = useState<MusicResource | null>(null);
   const [selected, setSelected] = useState<MusicResource | null>(null);
   const [form, setForm] = useState<Omit<MusicResource, 'id'>>(BLANK);
 
-  // PDF upload state (Add modal)
+  // PDF upload state (Add/Edit modal)
   const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [removeExistingPdf, setRemoveExistingPdf] = useState(false);
   const [pdfError, setPdfError] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // PDF viewer/download state (Detail modal)
+  // Picture upload state (Add/Edit modal)
+  const [imageError, setImageError] = useState('');
+  const [imageDragActive, setImageDragActive] = useState(false);
+  const [processingImage, setProcessingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  // PDF & Image viewer/download state (Detail modal)
   const [pdfBlobUrl, setPdfBlobUrl] = useState('');
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pdfLoadError, setPdfLoadError] = useState('');
   const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [showImagePreview, setShowImagePreview] = useState(true);
 
   const load = async () => {
     setLoading(true);
@@ -149,14 +183,63 @@ export function MusicLibraryView() {
     };
   }, [pdfBlobUrl]);
 
-  const resetAddModal = () => {
+  const resetModal = () => {
     setModalOpen(false);
+    setEditingSong(null);
     setForm(BLANK);
     setPdfFile(null);
+    setRemoveExistingPdf(false);
     setPdfError('');
+    setImageError('');
     setDragActive(false);
+    setImageDragActive(false);
     setUploadStatus('');
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
+
+  const openAddModal = () => {
+    setEditingSong(null);
+    setForm(BLANK);
+    setPdfFile(null);
+    setRemoveExistingPdf(false);
+    setPdfError('');
+    setImageError('');
+    setDragActive(false);
+    setImageDragActive(false);
+    setUploadStatus('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (imageInputRef.current) imageInputRef.current.value = '';
+    setModalOpen(true);
+  };
+
+  const openEditModal = (song: MusicResource) => {
+    setEditingSong(song);
+    setForm({
+      title: song.title,
+      composer: song.composer,
+      category: song.category,
+      language: song.language || 'English',
+      difficulty: song.difficulty || 'Intermediate',
+      voiceArrangements: song.voiceArrangements || 'SATB',
+      lyrics: song.lyrics || '',
+      scoreUrl: song.scoreUrl || '',
+      scoreImageUrl: song.scoreImageUrl || '',
+      scoreImageName: song.scoreImageName || '',
+      audioUrl: song.audioUrl || '',
+      videoUrl: song.videoUrl || '',
+      approved: Boolean(song.approved),
+    });
+    setPdfFile(null);
+    setRemoveExistingPdf(false);
+    setPdfError('');
+    setImageError('');
+    setDragActive(false);
+    setImageDragActive(false);
+    setUploadStatus('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (imageInputRef.current) imageInputRef.current.value = '';
+    setModalOpen(true);
   };
 
   const closeDetailModal = () => {
@@ -167,6 +250,7 @@ export function MusicLibraryView() {
     }
     setPdfLoadError('');
     setShowPdfPreview(false);
+    setShowImagePreview(true);
   };
 
   const validateAndSetPdf = (file: File | null) => {
@@ -186,6 +270,34 @@ export function MusicLibraryView() {
       return;
     }
     setPdfFile(file);
+    setRemoveExistingPdf(false);
+  };
+
+  const validateAndSetImage = async (file: File | null) => {
+    setImageError('');
+    if (!file) return;
+    const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.name);
+    if (!isImage) {
+      setImageError('Please select a valid picture file (JPG, PNG, or WebP).');
+      return;
+    }
+    setProcessingImage(true);
+    try {
+      const dataUrl = await compressSheetImage(file);
+      setForm((prev) => ({
+        ...prev,
+        scoreImageUrl: dataUrl,
+        scoreImageName: file.name.slice(0, 200),
+      }));
+    } catch (err) {
+      const msg = err instanceof Error && err.message === 'IMAGE_TOO_LARGE'
+        ? 'Picture is still too large after compression. Please pick a smaller image.'
+        : 'Could not process the selected image file.';
+      setImageError(msg);
+    } finally {
+      setProcessingImage(false);
+      if (imageInputRef.current) imageInputRef.current.value = '';
+    }
   };
 
   const filtered = songs.filter((s) => {
@@ -202,11 +314,14 @@ export function MusicLibraryView() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (saving) return;
+    if (saving || processingImage) return;
     setSaving(true);
     setPdfError('');
+    setImageError('');
 
-    const docId = safeDocId('mus');
+    const isEditing = Boolean(editingSong);
+    const docId = editingSong ? editingSong.id : safeDocId('mus');
+    const prevChunkCount = editingSong?.scoreChunkCount || 0;
     const writtenChunkIds: string[] = [];
 
     try {
@@ -226,7 +341,7 @@ export function MusicLibraryView() {
           return;
         }
 
-        // Write chunks before parent doc so readers never see a song with missing PDF data
+        // Write new chunks before updating parent doc so readers never see missing PDF data
         for (let i = 0; i < chunks.length; i += 1) {
           setUploadStatus(`Uploading PDF (${i + 1}/${chunks.length})...`);
           const chunkId = `chunk_${String(i).padStart(3, '0')}`;
@@ -237,40 +352,91 @@ export function MusicLibraryView() {
           writtenChunkIds.push(chunkId);
         }
 
+        // Remove any leftover trailing chunks from a larger previously uploaded PDF
+        if (prevChunkCount > chunks.length) {
+          const cleanupPromises: Promise<void>[] = [];
+          for (let i = chunks.length; i < prevChunkCount; i += 1) {
+            const oldChunkId = `chunk_${String(i).padStart(3, '0')}`;
+            cleanupPromises.push(
+              deleteDoc(doc(db, 'musicResources', docId, 'scoreChunks', oldChunkId)).catch(() => undefined)
+            );
+          }
+          await Promise.all(cleanupPromises);
+        }
+
         scoreMeta = {
           scoreFileName: pdfFile.name.slice(0, 200),
           scoreFileSize: pdfFile.size,
           scoreChunkCount: chunks.length,
           scoreMimeType: 'application/pdf',
         };
+      } else if (isEditing && removeExistingPdf) {
+        if (prevChunkCount > 0) {
+          setUploadStatus('Removing old PDF...');
+          const chunkSnap = await getDocs(
+            query(collection(db, 'musicResources', docId, 'scoreChunks'), limit(MAX_CHUNKS))
+          );
+          if (!chunkSnap.empty) {
+            await Promise.all(chunkSnap.docs.map((c) => deleteDoc(c.ref).catch(() => undefined)));
+          }
+        }
+        scoreMeta = {
+          scoreFileName: '',
+          scoreFileSize: 0,
+          scoreChunkCount: 0,
+          scoreMimeType: '',
+        };
+      } else if (isEditing && editingSong) {
+        scoreMeta = {
+          ...(editingSong.scoreFileName ? { scoreFileName: editingSong.scoreFileName } : {}),
+          ...(typeof editingSong.scoreFileSize === 'number' ? { scoreFileSize: editingSong.scoreFileSize } : {}),
+          ...(typeof editingSong.scoreChunkCount === 'number' ? { scoreChunkCount: editingSong.scoreChunkCount } : {}),
+          ...(editingSong.scoreMimeType ? { scoreMimeType: editingSong.scoreMimeType } : {}),
+        };
       }
 
-      setUploadStatus('Saving song...');
+      const now = new Date().toISOString();
+      setUploadStatus(isEditing ? 'Saving changes...' : 'Saving song...');
       const payload: Record<string, unknown> = {
         ...form,
         scoreUrl: (form.scoreUrl || '').trim().slice(0, 500),
+        scoreImageUrl: form.scoreImageUrl || '',
+        scoreImageName: form.scoreImageUrl ? (form.scoreImageName || '').slice(0, 200) : '',
         audioUrl: (form.audioUrl || '').trim().slice(0, 500),
         videoUrl: (form.videoUrl || '').trim().slice(0, 500),
         ...scoreMeta,
-        createdAt: new Date().toISOString(),
+        createdAt: editingSong?.createdAt || now,
+        updatedAt: now,
+        ...(editingSong?.isDemo ? { isDemo: true } : {}),
       };
 
       await setDoc(doc(db, 'musicResources', docId), payload);
       await logAudit(
         'Music Library',
-        'Added Song',
-        `${form.title} — ${form.composer}${pdfFile ? ` (PDF: ${pdfFile.name})` : ''}`,
+        isEditing ? 'Updated Song' : 'Added Song',
+        `${form.title} — ${form.composer}${pdfFile ? ` (PDF: ${pdfFile.name})` : ''}${
+          form.scoreImageUrl ? ` (Image: ${form.scoreImageName || 'attached'})` : ''
+        }`,
         userAccount?.displayName
       );
-      resetAddModal();
+      const savedId = docId;
+      resetModal();
       notify(
-        pdfFile ? 'Song and PDF sheet music added to library.' : 'Song added to digital music library.',
+        isEditing
+          ? 'Music resource updated.'
+          : pdfFile || form.scoreImageUrl
+            ? 'Song and sheet music added to library.'
+            : 'Song added to digital music library.',
         'success'
       );
       await load();
+      // Clear stale blob URL if currently viewed song was edited
+      if (selected?.id === savedId) {
+        closeDetailModal();
+      }
     } catch (err) {
-      // Clean up any chunks uploaded before a failure
-      if (writtenChunkIds.length > 0) {
+      // Only clean up newly written chunks on a brand-new song creation failure
+      if (!isEditing && writtenChunkIds.length > 0) {
         await Promise.all(
           writtenChunkIds.map((cid) =>
             deleteDoc(doc(db, 'musicResources', docId, 'scoreChunks', cid)).catch(() => undefined)
@@ -365,7 +531,7 @@ export function MusicLibraryView() {
         subtitle="Manage sacred hymns, anthems, Ghanaian choral arrangements, lyrics, scores, audio, and practice videos."
         actions={
           isStaff && (
-            <PrimaryButton onClick={() => setModalOpen(true)}>
+            <PrimaryButton onClick={openAddModal}>
               <Plus className="w-3.5 h-3.5" /> Add Music Resource
             </PrimaryButton>
           )
@@ -403,6 +569,7 @@ export function MusicLibraryView() {
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((s, idx) => {
             const hasPdf = Boolean((s.scoreChunkCount && s.scoreChunkCount > 0) || s.scoreUrl);
+            const hasImage = Boolean(s.scoreImageUrl);
             const cardThemes = [
               { surface: 'from-[#EFF6FF] via-[#F9FBFF] to-white border-blue-200/80', bar: 'from-[#1D4ED8] to-[#3B82F6]', accent: 'text-blue-700' },
               { surface: 'from-[#F5F3FF] via-[#FAF9FF] to-white border-violet-200/80', bar: 'from-[#6D28D9] to-[#8B5CF6]', accent: 'text-violet-700' },
@@ -431,11 +598,12 @@ export function MusicLibraryView() {
                   </div>
 
                   <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-slate-200/70">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <button
                         onClick={() => {
                           setSelected(s);
                           setShowPdfPreview(false);
+                          setShowImagePreview(true);
                           setPdfLoadError('');
                         }}
                         className={`inline-flex items-center gap-1.5 text-xs font-semibold ${theme.accent} hover:underline cursor-pointer`}
@@ -447,15 +615,31 @@ export function MusicLibraryView() {
                           <FileText className="w-3 h-3 shrink-0" /> PDF
                         </span>
                       )}
+                      {hasImage && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700">
+                          <ImageIcon className="w-3 h-3 shrink-0" /> IMG
+                        </span>
+                      )}
                     </div>
                     {isStaff && (
-                      <button
-                        onClick={() => handleDelete(s)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-800 cursor-pointer"
-                        title="Delete song"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(s)}
+                          className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 hover:text-amber-900 cursor-pointer"
+                          title="Edit song"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(s)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 hover:text-rose-800 cursor-pointer"
+                          title="Delete song"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -465,7 +649,12 @@ export function MusicLibraryView() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => (!saving ? resetAddModal() : undefined)} title="Add Music Resource">
+      <Modal
+        open={modalOpen}
+        onClose={() => (!saving ? resetModal() : undefined)}
+        title={editingSong ? 'Edit Music Resource' : 'Add Music Resource'}
+        maxWidth="max-w-2xl"
+      >
         <form onSubmit={handleSave} className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
@@ -517,66 +706,200 @@ export function MusicLibraryView() {
               />
             </div>
 
-            {/* PDF Upload Area */}
-            <div className="sm:col-span-2">
-              <label className={labelClass}>Upload Sheet Music (PDF)</label>
-              {pdfFile ? (
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <FileText className="w-5 h-5 text-emerald-700 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-900 truncate">{pdfFile.name}</div>
-                      <div className="text-[11px] text-emerald-700">{formatFileSize(pdfFile.size)} · Ready to upload</div>
+            {/* Sheet Music Upload Columns: PDF & Picture */}
+            <div className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
+              {/* Column 1: PDF Upload */}
+              <div>
+                <label className={labelClass}>Upload Sheet Music (PDF)</label>
+                {pdfFile ? (
+                  <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-3 min-h-[132px]">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <FileText className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 break-words line-clamp-2">{pdfFile.name}</div>
+                        <div className="text-[11px] text-emerald-700 mt-0.5">{formatFileSize(pdfFile.size)} · Ready to upload</div>
+                      </div>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          setPdfFile(null);
+                          setPdfError('');
+                          if (fileInputRef.current) fileInputRef.current.value = '';
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-red-600 cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => {
-                      setPdfFile(null);
-                      setPdfError('');
-                      if (fileInputRef.current) fileInputRef.current.value = '';
+                ) : editingSong && !removeExistingPdf && editingSong.scoreChunkCount && editingSong.scoreChunkCount > 0 ? (
+                  <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-3 min-h-[132px]">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <FileText className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 break-words line-clamp-2">
+                          {editingSong.scoreFileName || 'Attached sheet music PDF'}
+                        </div>
+                        <div className="text-[11px] text-emerald-700 mt-0.5">
+                          {editingSong.scoreFileSize ? `${formatFileSize(editingSong.scoreFileSize)} · ` : ''}Currently attached
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#122B56] bg-white border border-slate-200 rounded-lg hover:bg-blue-50 cursor-pointer">
+                        <Upload className="w-3 h-3" /> Replace
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          className="sr-only"
+                          onChange={(e) => validateAndSetPdf(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => setRemoveExistingPdf(true)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-800 cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-red-600 cursor-pointer disabled:opacity-50"
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                      validateAndSetPdf(e.dataTransfer.files?.[0] || null);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-3 py-5 min-h-[132px] text-center cursor-pointer transition-colors ${
+                      dragActive
+                        ? 'border-[#122B56] bg-[#E8EEF7]'
+                        : 'border-slate-300 bg-[#F4F7FB]/60 hover:border-[#122B56] hover:bg-[#F4F7FB]'
+                    }`}
                   >
-                    <X className="w-3.5 h-3.5" /> Remove
-                  </button>
-                </div>
-              ) : (
-                <label
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragActive(true);
-                  }}
-                  onDragLeave={() => setDragActive(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragActive(false);
-                    validateAndSetPdf(e.dataTransfer.files?.[0] || null);
-                  }}
-                  className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
-                    dragActive
-                      ? 'border-[#122B56] bg-[#E8EEF7]'
-                      : 'border-slate-300 bg-[#F4F7FB]/60 hover:border-[#122B56] hover:bg-[#F4F7FB]'
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="sr-only"
-                    onChange={(e) => validateAndSetPdf(e.target.files?.[0] || null)}
-                  />
-                  <Upload className="w-5 h-5 text-[#122B56] pointer-events-none" />
-                  <span className="text-sm font-medium text-[#122B56] pointer-events-none">
-                    Click to upload PDF or drag and drop
-                  </span>
-                  <span className="text-[11px] text-slate-500 pointer-events-none">
-                    Sheet music, choir score, or hymn booklet (.pdf, max 5 MB)
-                  </span>
-                </label>
-              )}
-              {pdfError && <p className="mt-1.5 text-xs text-red-600">{pdfError}</p>}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="sr-only"
+                      onChange={(e) => validateAndSetPdf(e.target.files?.[0] || null)}
+                    />
+                    <Upload className="w-5 h-5 text-[#122B56] pointer-events-none" />
+                    <span className="text-xs font-semibold text-[#122B56] pointer-events-none">
+                      Click or drop PDF
+                    </span>
+                    <span className="text-[11px] text-slate-500 pointer-events-none">
+                      Sheet music score (.pdf, max 5 MB)
+                    </span>
+                  </label>
+                )}
+                {editingSong && removeExistingPdf && !pdfFile && (
+                  <p className="mt-1 text-[11px] text-amber-700">
+                    Existing PDF will be removed on save.{' '}
+                    <button
+                      type="button"
+                      onClick={() => setRemoveExistingPdf(false)}
+                      className="underline font-semibold cursor-pointer"
+                    >
+                      Undo
+                    </button>
+                  </p>
+                )}
+                {pdfError && <p className="mt-1.5 text-xs text-red-600">{pdfError}</p>}
+              </div>
+
+              {/* Column 2: Picture Upload */}
+              <div>
+                <label className={labelClass}>Upload Sheet Music Picture</label>
+                {form.scoreImageUrl ? (
+                  <div className="flex flex-col justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/50 p-2.5 min-h-[132px]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img
+                        src={form.scoreImageUrl}
+                        alt={form.scoreImageName || 'Sheet music preview'}
+                        className="w-16 h-16 object-cover rounded-lg border border-blue-200 bg-white shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 break-words line-clamp-2">
+                          {form.scoreImageName || 'Sheet music picture'}
+                        </div>
+                        <div className="text-[11px] text-blue-700 mt-0.5">Picture attached</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <label className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#122B56] bg-white border border-slate-200 rounded-lg hover:bg-blue-50 cursor-pointer">
+                        <Upload className="w-3 h-3" /> Replace
+                        <input
+                          ref={imageInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          onChange={(e) => validateAndSetImage(e.target.files?.[0] || null)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={saving || processingImage}
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, scoreImageUrl: '', scoreImageName: '' }));
+                          setImageError('');
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 hover:text-rose-800 cursor-pointer disabled:opacity-50"
+                      >
+                        <X className="w-3.5 h-3.5" /> Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setImageDragActive(true);
+                    }}
+                    onDragLeave={() => setImageDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setImageDragActive(false);
+                      validateAndSetImage(e.dataTransfer.files?.[0] || null);
+                    }}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-3 py-5 min-h-[132px] text-center cursor-pointer transition-colors ${
+                      imageDragActive
+                        ? 'border-blue-700 bg-blue-50'
+                        : 'border-slate-300 bg-[#F4F7FB]/60 hover:border-blue-700 hover:bg-blue-50/40'
+                    }`}
+                  >
+                    <input
+                      ref={imageInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => validateAndSetImage(e.target.files?.[0] || null)}
+                    />
+                    {processingImage ? (
+                      <Loader2 className="w-5 h-5 text-blue-700 animate-spin pointer-events-none" />
+                    ) : (
+                      <ImageIcon className="w-5 h-5 text-blue-700 pointer-events-none" />
+                    )}
+                    <span className="text-xs font-semibold text-blue-800 pointer-events-none">
+                      {processingImage ? 'Optimizing picture...' : 'Click or drop picture'}
+                    </span>
+                    <span className="text-[11px] text-slate-500 pointer-events-none">
+                      Photo of music sheet (JPG, PNG, WebP)
+                    </span>
+                  </label>
+                )}
+                {imageError && <p className="mt-1.5 text-xs text-red-600">{imageError}</p>}
+              </div>
             </div>
 
             <div>
@@ -616,14 +939,16 @@ export function MusicLibraryView() {
             Approve immediately for general choir member access
           </label>
           <div className="flex justify-end gap-2 pt-2">
-            <SecondaryButton disabled={saving} onClick={resetAddModal}>
+            <SecondaryButton disabled={saving} onClick={resetModal}>
               Cancel
             </SecondaryButton>
-            <PrimaryButton type="submit" disabled={saving}>
+            <PrimaryButton type="submit" disabled={saving || processingImage}>
               {saving ? (
                 <>
                   <Loader2 className="w-3.5 h-3.5 animate-spin" /> {uploadStatus || 'Saving...'}
                 </>
+              ) : editingSong ? (
+                'Save Changes'
               ) : (
                 'Save Resource'
               )}
@@ -655,10 +980,47 @@ export function MusicLibraryView() {
             </dl>
 
             {((selected.scoreChunkCount && selected.scoreChunkCount > 0) ||
+              selected.scoreImageUrl ||
               selected.scoreUrl ||
               selected.audioUrl ||
-              selected.videoUrl) && (
+              selected.videoUrl ||
+              isStaff) && (
               <div className="flex flex-wrap gap-2">
+                {isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selected;
+                      closeDetailModal();
+                      openEditModal(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-amber-50 text-amber-800 rounded-lg border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" /> Edit Resource
+                  </button>
+                )}
+                {selected.scoreImageUrl && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setShowImagePreview((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-blue-700 text-white rounded-lg hover:bg-blue-800 cursor-pointer"
+                    >
+                      {showImagePreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      {showImagePreview ? 'Hide Picture' : 'Show Picture'}
+                    </button>
+                    <a
+                      href={selected.scoreImageUrl}
+                      download={
+                        selected.scoreImageName ||
+                        `${selected.title.replace(/[^\w\s-]/g, '').trim() || 'sheet-music'}.jpg`
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#F4F7FB] text-[#122B56] rounded-lg border border-slate-200 hover:bg-[#E8EEF7]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> Download Picture
+                    </a>
+                  </>
+                )}
                 {selected.scoreChunkCount && selected.scoreChunkCount > 0 && (
                   <>
                     <button
@@ -731,15 +1093,35 @@ export function MusicLibraryView() {
               </div>
             )}
 
-            {selected.scoreFileName && (
-              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                <FileText className="w-3.5 h-3.5 text-emerald-700" />
-                Attached PDF: <span className="font-medium text-slate-700">{selected.scoreFileName}</span>
-                {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
+            {(selected.scoreFileName || selected.scoreImageName) && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                {selected.scoreFileName && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-emerald-700" />
+                    Attached PDF: <span className="font-medium text-slate-700">{selected.scoreFileName}</span>
+                    {selected.scoreFileSize ? ` (${formatFileSize(selected.scoreFileSize)})` : ''}
+                  </span>
+                )}
+                {selected.scoreImageName && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-blue-700" />
+                    Attached Picture: <span className="font-medium text-slate-700">{selected.scoreImageName}</span>
+                  </span>
+                )}
               </div>
             )}
 
             {pdfLoadError && <p className="text-xs text-red-600">{pdfLoadError}</p>}
+
+            {selected.scoreImageUrl && showImagePreview && (
+              <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                <img
+                  src={selected.scoreImageUrl}
+                  alt={selected.scoreImageName || `${selected.title} sheet music picture`}
+                  className="w-full max-h-[520px] object-contain rounded-lg"
+                />
+              </div>
+            )}
 
             {showPdfPreview && pdfBlobUrl && (
               <iframe

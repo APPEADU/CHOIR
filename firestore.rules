@@ -454,7 +454,7 @@ service cloud.firestore {
 
     function isValidMusic(d) {
       return d.keys().hasAll(['title', 'composer', 'category', 'approved']) &&
-        d.keys().size() <= 22 &&
+        d.keys().size() <= 26 &&
         isStr(d.title, 160) &&
         isStr(d.composer, 120) &&
         isStr(d.category, 80) &&
@@ -468,9 +468,12 @@ service cloud.firestore {
         (!('scoreFileSize' in d) || (d.scoreFileSize is number && d.scoreFileSize >= 0 && d.scoreFileSize <= 5242880)) &&
         (!('scoreChunkCount' in d) || (d.scoreChunkCount is int && d.scoreChunkCount >= 0 && d.scoreChunkCount <= 20)) &&
         isOptStr(d, 'scoreMimeType', 60) &&
+        isOptStr(d, 'scoreImageUrl', 350000) &&
+        isOptStr(d, 'scoreImageName', 200) &&
         isOptStr(d, 'audioUrl', 500) &&
         isOptStr(d, 'videoUrl', 500) &&
         isOptStr(d, 'createdAt', 50) &&
+        isOptStr(d, 'updatedAt', 50) &&
         isOptBool(d, 'isDemo');
     }
 

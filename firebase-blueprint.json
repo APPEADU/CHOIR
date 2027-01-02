@@ -281,9 +281,13 @@
         "scoreFileSize": { "type": "number", "minimum": 0, "maximum": 5242880 },
         "scoreChunkCount": { "type": "number", "minimum": 0, "maximum": 20 },
         "scoreMimeType": { "type": "string", "maxLength": 60 },
+        "scoreImageUrl": { "type": "string", "maxLength": 350000 },
+        "scoreImageName": { "type": "string", "maxLength": 200 },
         "audioUrl": { "type": "string", "maxLength": 500 },
         "videoUrl": { "type": "string", "maxLength": 500 },
         "approved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
         "isDemo": { "type": "boolean" }
       },
       "required": ["title", "composer", "category", "approved"]
