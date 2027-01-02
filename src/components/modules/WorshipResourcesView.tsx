@@ -18,6 +18,25 @@ import { db } from '../../lib/firebase';
 import { useApp } from '../../context/AppContext';
 import { MusicResource } from '../../types';
 import { PageHeader, PrimaryButton, SecondaryButton, inputClass, labelClass } from '../UI';
+import { formatDateGH } from '../../lib/utils';
+import {
+  GC_CALENDAR_YEAR,
+  GC_EVENTS_2027,
+  GC_EVENT_CATEGORIES,
+  GC_MONTH_NAMES,
+  GC_QUARTERLY_PRAYER_DAYS,
+  GC_SPECIAL_DAYS_URL,
+  GcEventCategory,
+} from '../../data/gcCalendar2027';
+
+const GC_CATEGORY_COLORS: Record<GcEventCategory, string> = {
+  'Prayer & Revival': 'text-violet-700',
+  'Outreach & Mission': 'text-blue-700',
+  'Youth & Children': 'text-emerald-700',
+  'Family & Health': 'text-teal-700',
+  'Ministry & Heritage': 'text-amber-700',
+  'Special Offering': 'text-rose-700',
+};
 
 const ADVENTECH_ROOT = 'https://sabbath-school.adventech.io/api/v2';
 const ADVENTECH_WEB_URL = 'https://sabbath-school.adventech.io/';
@@ -347,7 +366,7 @@ function getHymnaryUrl(num: number): string {
 
 export function WorshipResourcesView() {
   const { setRoute } = useApp();
-  const [tab, setTab] = useState<'sabbath' | 'hymnal' | 'egw'>('sabbath');
+  const [tab, setTab] = useState<'sabbath' | 'hymnal' | 'egw' | 'calendar'>('sabbath');
 
   // Sabbath School state
   const [ssLanguage, setSsLanguage] = useState<SsLanguage>('en');
@@ -376,6 +395,12 @@ export function WorshipResourcesView() {
   const [egwCategory, setEgwCategory] = useState<(typeof EGW_CATEGORIES)[number]>('All');
   const [egwRefCode, setEgwRefCode] = useState('SC');
   const [egwRefPage, setEgwRefPage] = useState('1');
+
+  // GC Calendar of Events state
+  const [gcSearch, setGcSearch] = useState('');
+  const [gcMonth, setGcMonth] = useState<number>(0); // 0 = All months
+  const [gcCategory, setGcCategory] = useState<'All' | GcEventCategory>('All');
+  const [gcUpcomingOnly, setGcUpcomingOnly] = useState(false);
 
   const resolveTwiCode = async (): Promise<string[]> => {
     const candidates: string[] = [];
@@ -647,11 +672,53 @@ export function WorshipResourcesView() {
     });
   }, [egwSearch, egwCategory]);
 
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+
+  const nextGcEvent = useMemo(
+    () =>
+      GC_EVENTS_2027.find((ev) => (ev.endDate || ev.startDate) >= todayIso) ||
+      GC_EVENTS_2027[0],
+    [todayIso]
+  );
+
+  const filteredGcEvents = useMemo(() => {
+    const q = gcSearch.trim().toLowerCase();
+    return GC_EVENTS_2027.filter((ev) => {
+      if (gcMonth > 0 && ev.month !== gcMonth) return false;
+      if (gcCategory !== 'All' && ev.category !== gcCategory) return false;
+      if (gcUpcomingOnly && (ev.endDate || ev.startDate) < todayIso) return false;
+      if (!q) return true;
+      return (
+        ev.title.toLowerCase().includes(q) ||
+        ev.department.toLowerCase().includes(q) ||
+        ev.category.toLowerCase().includes(q) ||
+        (ev.note || '').toLowerCase().includes(q) ||
+        GC_MONTH_NAMES[ev.month - 1].toLowerCase().includes(q)
+      );
+    });
+  }, [gcSearch, gcMonth, gcCategory, gcUpcomingOnly, todayIso]);
+
+  const groupedGcMonths = useMemo(() => {
+    const map = new Map<number, typeof filteredGcEvents>();
+    for (const ev of filteredGcEvents) {
+      const list = map.get(ev.month) || [];
+      list.push(ev);
+      map.set(ev.month, list);
+    }
+    return Array.from(map.entries()).sort((a, b) => a[0] - b[0]);
+  }, [filteredGcEvents]);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sabbath School, Hymnal & E.G. White"
-        subtitle="Read the Adult Sabbath School Study Guide daily, look up 1985 SDA Hymnal songs, and explore books from the official Ellen G. White Estate."
+        title="Sabbath School, Hymnal, E.G. White & GC Calendar"
+        subtitle="Read the Adult Sabbath School Study Guide daily, look up 1985 SDA Hymnal songs, explore Ellen G. White Estate books, and view the General Conference Calendar of Events."
         actions={
           <>
             <a
@@ -661,6 +728,14 @@ export function WorshipResourcesView() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white/15 border border-white/30 text-white hover:bg-white/25 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" /> GC Study Guide
+            </a>
+            <a
+              href={GC_SPECIAL_DAYS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-white/15 border border-white/30 text-white hover:bg-white/25 transition-colors"
+            >
+              <CalendarDays className="w-3.5 h-3.5" /> GC Calendar
             </a>
             <a
               href={EGW_WRITINGS_URL}
@@ -708,6 +783,17 @@ export function WorshipResourcesView() {
         >
           <Library className="w-3.5 h-3.5" />
           E.G. White Estate
+        </button>
+        <button
+          onClick={() => setTab('calendar')}
+          className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg cursor-pointer transition-colors ${
+            tab === 'calendar'
+              ? 'bg-gradient-to-r from-[#12326B] to-[#1D4ED8] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/70'
+          }`}
+        >
+          <CalendarDays className="w-3.5 h-3.5" />
+          GC Calendar of Events
         </button>
       </div>
 
@@ -1217,7 +1303,7 @@ export function WorshipResourcesView() {
             )}
           </div>
         </div>
-      ) : (
+      ) : tab === 'egw' ? (
         /* ---------------- E.G. WHITE ESTATE TAB ---------------- */
         <div className="space-y-6">
           {/* Official Portal Banner + Direct Reference Jump */}
@@ -1390,6 +1476,197 @@ export function WorshipResourcesView() {
               .
             </div>
           )}
+        </div>
+      ) : (
+        /* ---------------- GC CALENDAR OF EVENTS TAB ---------------- */
+        <div className="space-y-6">
+          {/* Banner: Next Upcoming Event & Quarterly Days of Prayer */}
+          <div className="bg-gradient-to-br from-[#0E244B] via-[#153977] to-[#1D4ED8] text-white rounded-2xl p-6 shadow-md border border-blue-400/30">
+            <div className="grid lg:grid-cols-12 gap-6 items-center">
+              <div className="lg:col-span-7 space-y-2">
+                <div className="text-xs uppercase tracking-[0.14em] text-[#FDE68A] font-semibold">
+                  General Conference · World Church Calendar {GC_CALENDAR_YEAR}
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-serif font-semibold">
+                  Calendar of Special Days & Events
+                </h2>
+                <p className="text-sm text-blue-100 leading-relaxed max-w-2xl">
+                  Plan choir ministrations, Sabbath worship themes, Weeks of Prayer, and special world mission offerings around the official Seventh-day Adventist General Conference schedule.
+                </p>
+                {nextGcEvent && (
+                  <div className="pt-2 flex flex-wrap items-center gap-2 text-xs text-blue-50">
+                    <span className="font-semibold text-[#FDE68A]">Next Up:</span>
+                    <span className="font-semibold">{nextGcEvent.title}</span>
+                    <span aria-hidden="true" className="text-blue-200">·</span>
+                    <span className="font-mono">
+                      {formatDateGH(nextGcEvent.startDate)}
+                      {nextGcEvent.endDate ? ` – ${formatDateGH(nextGcEvent.endDate)}` : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:col-span-5 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#FDE68A]">
+                    Quarterly Days of Prayer ({GC_CALENDAR_YEAR})
+                  </span>
+                  <a
+                    href={GC_SPECIAL_DAYS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-100 hover:text-white underline"
+                  >
+                    Official Hub <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {GC_QUARTERLY_PRAYER_DAYS.map((qp) => (
+                    <div
+                      key={qp.quarter}
+                      className="rounded-lg bg-white/10 border border-white/15 px-3 py-2 flex items-center justify-between text-xs"
+                    >
+                      <span className="font-semibold text-[#FDE68A]">{qp.quarter}</span>
+                      <span className="font-mono text-white">{qp.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Search, Month & Category Filters */}
+          <div className="bg-gradient-to-r from-[#EFF5FF] via-[#F8FAFF] to-[#FBF7EE] border border-blue-200/80 rounded-xl p-4 flex flex-col lg:flex-row gap-3 shadow-sm">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-blue-600 absolute left-3 top-2.5 pointer-events-none" />
+              <input
+                value={gcSearch}
+                onChange={(e) => setGcSearch(e.target.value)}
+                placeholder="Search special days, weeks of prayer, offerings, or departments..."
+                className={`${inputClass} pl-9`}
+              />
+            </div>
+            <select
+              value={gcMonth}
+              onChange={(e) => setGcMonth(Number(e.target.value))}
+              className={`${inputClass} lg:w-44`}
+            >
+              <option value={0}>All Months</option>
+              {GC_MONTH_NAMES.map((m, idx) => (
+                <option key={m} value={idx + 1}>
+                  {m} {GC_CALENDAR_YEAR}
+                </option>
+              ))}
+            </select>
+            <select
+              value={gcCategory}
+              onChange={(e) => setGcCategory(e.target.value as 'All' | GcEventCategory)}
+              className={`${inputClass} lg:w-52`}
+            >
+              <option value="All">All Categories</option>
+              {GC_EVENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setGcUpcomingOnly((v) => !v)}
+              className={`px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                gcUpcomingOnly
+                  ? 'bg-[#12326B] text-white border-[#12326B]'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50'
+              }`}
+            >
+              {gcUpcomingOnly ? 'Showing Upcoming' : 'Upcoming Only'}
+            </button>
+          </div>
+
+          {/* Monthly Schedule Grid */}
+          {groupedGcMonths.length === 0 ? (
+            <div className="bg-white border border-blue-200/80 rounded-xl p-8 text-center text-sm text-slate-600">
+              No calendar events matched your filters. Try clearing the search or choosing another month.
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 gap-5">
+              {groupedGcMonths.map(([monthNum, events]) => {
+                const monthBars = [
+                  'from-[#1D4ED8] to-[#3B82F6]',
+                  'from-[#059669] to-[#10B981]',
+                  'from-[#B4842E] to-[#F59E0B]',
+                  'from-[#6D28D9] to-[#8B5CF6]',
+                  'from-[#0F766E] to-[#14B8A6]',
+                  'from-[#BE123C] to-[#FB7185]',
+                ];
+                return (
+                  <div
+                    key={monthNum}
+                    className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm flex flex-col"
+                  >
+                    <div className={`h-1.5 bg-gradient-to-r ${monthBars[(monthNum - 1) % monthBars.length]}`} />
+                    <div className="px-5 py-3.5 bg-gradient-to-r from-[#F4F8FF] to-white border-b border-slate-100 flex items-center justify-between">
+                      <h3 className="text-lg font-serif font-semibold text-[#12326B]">
+                        {GC_MONTH_NAMES[monthNum - 1]} {GC_CALENDAR_YEAR}
+                      </h3>
+                      <span className="text-xs font-mono text-slate-500">
+                        {events.length} {events.length === 1 ? 'event' : 'events'}
+                      </span>
+                    </div>
+                    <div className="divide-y divide-slate-100 flex-1">
+                      {events.map((ev) => {
+                        const isPast = (ev.endDate || ev.startDate) < todayIso;
+                        const isNext = nextGcEvent?.id === ev.id;
+                        return (
+                          <div
+                            key={ev.id}
+                            className={`px-5 py-3.5 space-y-1 transition-colors ${
+                              isNext
+                                ? 'bg-amber-50/70'
+                                : isPast
+                                  ? 'opacity-65'
+                                  : 'hover:bg-slate-50/70'
+                            }`}
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <span className="font-mono font-semibold text-slate-700 tabular-nums">
+                                {formatDateGH(ev.startDate)}
+                                {ev.endDate ? ` – ${formatDateGH(ev.endDate)}` : ''}
+                              </span>
+                              <span className={`font-semibold ${GC_CATEGORY_COLORS[ev.category]}`}>
+                                {isNext ? 'Next · ' : ''}
+                                {ev.category}
+                              </span>
+                            </div>
+                            <div className="text-sm font-semibold text-slate-900">{ev.title}</div>
+                            <div className="text-xs text-slate-600">{ev.department}</div>
+                            {ev.note && (
+                              <div className="text-[11px] text-slate-500 italic">{ev.note}</div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Source & Adaptation Note */}
+          <div className="rounded-xl border border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-white to-[#FFFBEB] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+            <span>
+              Based on the General Conference Calendar of Special Days & Events ({GC_CALENDAR_YEAR}). Local unions, conferences, and churches (including Southern Ghana Conference) may adjust certain emphasis Sabbaths.
+            </span>
+            <a
+              href={GC_SPECIAL_DAYS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#12326B] hover:underline shrink-0"
+            >
+              View on gc.adventist.org <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       )}
     </div>
