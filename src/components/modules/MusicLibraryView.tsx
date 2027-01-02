@@ -36,6 +36,7 @@ import { MUSIC_CATEGORIES, ROLE_GROUPS } from '../../lib/constants';
 import { MusicResource, VoiceCategory } from '../../types';
 import { canAccess, compressImageFile, logAudit, safeDocId } from '../../lib/utils';
 import { InlineMediaPlayer, SATB_VOICES, VOICE_THEME, isSafeHttpUrl } from '../MediaPlayer';
+import { LyricsDisplay, RichTextEditor, sanitizeLyricsHtml } from '../RichTextEditor';
 import {
   EmptyState,
   Modal,
@@ -406,6 +407,12 @@ export function MusicLibraryView() {
       }
     }
 
+    const sanitizedLyrics = form.lyrics ? sanitizeLyricsHtml(form.lyrics) : '';
+    if (sanitizedLyrics.length > 20000) {
+      setMediaError('Lyrics are too long after formatting (max 20,000 characters). Please shorten slightly.');
+      return;
+    }
+
     setSaving(true);
     const isEditing = Boolean(editingSong);
     const docId = editingSong ? editingSong.id : safeDocId('mus');
@@ -487,6 +494,7 @@ export function MusicLibraryView() {
       setUploadStatus(isEditing ? 'Saving changes...' : 'Saving song...');
       const payload: Record<string, unknown> = {
         ...form,
+        lyrics: sanitizedLyrics,
         scoreUrl: cleanedScoreUrl,
         scoreImageUrl: form.scoreImageUrl || '',
         scoreImageName: form.scoreImageUrl ? (form.scoreImageName || '').slice(0, 200) : '',
@@ -1132,8 +1140,14 @@ export function MusicLibraryView() {
             )}
 
             <div className="sm:col-span-2">
-              <label className={labelClass}>Lyrics</label>
-              <textarea rows={5} value={form.lyrics} onChange={(e) => setForm({ ...form, lyrics: e.target.value })} className={inputClass} />
+              <label className={labelClass}>Lyrics (Rich Text Editor)</label>
+              <RichTextEditor
+                key={modalOpen ? (editingSong?.id || 'new') : 'closed'}
+                resetKey={modalOpen ? (editingSong?.id || 'new') : 'closed'}
+                value={form.lyrics || ''}
+                onChange={(html) => setForm((prev) => ({ ...prev, lyrics: html }))}
+                maxLength={20000}
+              />
             </div>
           </div>
           <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
@@ -1473,8 +1487,8 @@ export function MusicLibraryView() {
                 />
               )}
 
-              <div className="bg-gradient-to-br from-[#FFFDF7] via-[#FBF9F5] to-[#F4F8FF] border border-amber-200/80 rounded-xl p-5 whitespace-pre-wrap font-serif text-base leading-relaxed text-slate-800 shadow-inner">
-                {selected.lyrics || 'No lyrics entered for this song yet.'}
+              <div className="bg-gradient-to-br from-[#FFFDF7] via-[#FBF9F5] to-[#F4F8FF] border border-amber-200/80 rounded-xl p-5 font-serif text-base leading-relaxed text-slate-800 shadow-inner">
+                <LyricsDisplay lyrics={selected.lyrics} />
               </div>
             </div>
           );

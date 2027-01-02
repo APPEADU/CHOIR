@@ -275,7 +275,7 @@
         "language": { "type": "string", "maxLength": 60 },
         "difficulty": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
         "voiceArrangements": { "type": "string", "maxLength": 120 },
-        "lyrics": { "type": "string", "maxLength": 8000 },
+        "lyrics": { "type": "string", "maxLength": 20000 },
         "scoreUrl": { "type": "string", "maxLength": 500 },
         "scoreFileName": { "type": "string", "maxLength": 200 },
         "scoreFileSize": { "type": "number", "minimum": 0, "maximum": 5242880 },

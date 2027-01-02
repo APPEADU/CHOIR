@@ -473,7 +473,7 @@ service cloud.firestore {
         isOptStr(d, 'language', 60) &&
         isOptStr(d, 'difficulty', 30) &&
         isOptStr(d, 'voiceArrangements', 160) &&
-        isOptStr(d, 'lyrics', 10000) &&
+        isOptStr(d, 'lyrics', 20000) &&
         isOptStr(d, 'scoreUrl', 500) &&
         isOptStr(d, 'scoreFileName', 200) &&
         (!('scoreFileSize' in d) || (d.scoreFileSize is number && d.scoreFileSize >= 0 && d.scoreFileSize <= 5242880)) &&
